@@ -236,3 +236,11 @@ npm run build        # 构建成功
 
 本项目基于 [MIT 许可证](./LICENSE) 开源，可自由使用、修改和分发。
 
+## 请作者喝杯咖啡 ☕
+
+如果这个项目帮到了你，欢迎微信扫码请作者喝杯咖啡，你的支持是持续更新的动力 🙏
+
+<p align="center">
+  <img src="./screenshots/donate-wechat.jpg" alt="微信收款码" width="260" />
+</p>
+
