@@ -7,6 +7,16 @@
 - **形态**：Chrome 侧边栏（Side Panel）+ 独立设置页（Options）+ 内容脚本（划词解释）
 - **数据**：全部本地。设置存 `chrome.storage.local`，会话/消息/任务存 IndexedDB
 
+## 界面预览
+
+| 对话助手（侧边栏） | 模型设置 |
+|:---:|:---:|
+| ![对话助手侧边栏](./screenshots/sidepanel-assistant.png) | ![模型设置](./screenshots/model-settings.png) |
+| **Skills 管理** | **记忆中心** |
+| ![Skills 管理](./screenshots/skills.png) | ![记忆中心](./screenshots/memory.png) |
+
+> 界面为原型演示图，示例内容与密钥均为占位。
+
 ## 核心能力
 
 扩展提供两种工作模式：
