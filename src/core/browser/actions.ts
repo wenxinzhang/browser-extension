@@ -64,11 +64,12 @@ function clickByIndex(index: number): { ok: boolean; msg: string } {
 
 /**
  * 在页面内按编号向输入元素填写文本（自包含注入函数）
- * 敏感类型（密码等）拒绝填写。
+ * 敏感类型（密码等）拒绝填写。可选在填写后回车提交（用于搜索框等）。
  * @param index 元素编号
  * @param text 待填写文本
+ * @param submit 填写后是否回车提交
  */
-function inputByIndex(index: number, text: string): { ok: boolean; msg: string } {
+function inputByIndex(index: number, text: string, submit: boolean): { ok: boolean; msg: string } {
   const el = document.querySelector(`[data-ag-index="${index}"]`) as HTMLElement | null
   if (!el) return { ok: false, msg: `未找到编号 [${index}] 的元素（页面可能已变化）` }
   const input = el as HTMLInputElement
@@ -87,15 +88,44 @@ function inputByIndex(index: number, text: string): { ok: boolean; msg: string }
   if (isSensitive) return { ok: false, msg: '该输入框为敏感字段（如密码/支付信息），已拒绝自动填写' }
 
   el.scrollIntoView({ block: 'center' })
+  input.focus()
   if (input.isContentEditable) {
     input.textContent = text
   } else {
-    input.focus()
-    input.value = text
+    // 用原型链上的原生 value setter 写入，绕过 React/Vue 对 value 属性的劫持：
+    // 框架会覆写实例上的 value setter 并用内部 _valueTracker 跟踪值，直接 `input.value=`
+    // 不会被感知，受控组件下一次渲染会把值重置回 state，导致文本"填了又消失"。
+    // 走原生 setter + input 事件，框架 tracker 才能识别为真实变更并触发 onChange。
+    const proto =
+      input instanceof HTMLTextAreaElement ? HTMLTextAreaElement.prototype : HTMLInputElement.prototype
+    const setter = Object.getOwnPropertyDescriptor(proto, 'value')?.set
+    if (setter) setter.call(input, text)
+    else input.value = text
   }
   input.dispatchEvent(new Event('input', { bubbles: true }))
   input.dispatchEvent(new Event('change', { bubbles: true }))
-  return { ok: true, msg: `已在编号 [${index}] 的输入框填写文本` }
+
+  if (submit) {
+    // 派发 Enter 键盘事件（覆盖监听键盘提交的站点，如 React 搜索框）；
+    // 合成键盘事件不会触发浏览器对表单的默认提交，故再用 requestSubmit 兜底原生表单。
+    // 二者自平衡：JS 站点由键盘事件驱动、其 onSubmit 通常 preventDefault，不会重复导航；
+    // 原生表单站点则由 requestSubmit 完成真正的 GET 提交。
+    for (const kind of ['keydown', 'keypress', 'keyup']) {
+      input.dispatchEvent(new KeyboardEvent(kind, { key: 'Enter', code: 'Enter', bubbles: true, cancelable: true }))
+    }
+    const form = input.closest('form')
+    if (form && typeof form.requestSubmit === 'function') {
+      try {
+        form.requestSubmit()
+      } catch {
+        // 表单不可提交（无 action/被禁用等）时忽略，键盘事件已尽力
+      }
+    }
+  }
+  return {
+    ok: true,
+    msg: submit ? `已在编号 [${index}] 的输入框填写文本并提交` : `已在编号 [${index}] 的输入框填写文本`
+  }
 }
 
 /**
@@ -136,10 +166,15 @@ export async function click(index: number): Promise<ActionOutcome> {
   return { content: r.msg, isError: !r.ok }
 }
 
-/** 向编号输入元素填写文本 */
-export async function inputText(index: number, text: string): Promise<ActionOutcome> {
+/**
+ * 向编号输入元素填写文本
+ * @param index 输入框编号
+ * @param text 待填写文本
+ * @param submit 填写后是否回车提交（用于搜索框等）
+ */
+export async function inputText(index: number, text: string, submit = false): Promise<ActionOutcome> {
   await highlightElement(index)
-  const r = await runInPage(inputByIndex, [index, text])
+  const r = await runInPage(inputByIndex, [index, text, submit])
   return { content: r.msg, isError: !r.ok }
 }
 

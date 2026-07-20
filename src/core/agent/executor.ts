@@ -5,7 +5,7 @@
  * Navigator 产出结果后由 Validator 校验；未通过则带原因回到 Planner 重新规划。
  * 全程发出 TaskEvent 供 UI 渲染。支持暂停/继续/停止；危险动作在开启确认时经回调确认。
  */
-import type { AgentAction, AgentStep, ModelConfig, Preferences, Tool } from '../types'
+import type { AgentAction, AgentStep, InteractiveElement, ModelConfig, Preferences, Tool } from '../types'
 import type { ToolDef } from '../llm'
 import { newId } from '../util/id'
 import { getBrowserState, formatBrowserStateSafe } from '../browser/state'
@@ -78,6 +78,8 @@ export class AgentExecutor {
   private steps: AgentStep[] = []
   /** 本次运行是否需危险动作确认（run 开始时从全局安全策略解析，回退偏好） */
   private confirmDangerous = true
+  /** 最近一次 observe 抓到的可交互元素表（供危险动作判定按 index 解析被操作元素） */
+  private lastElements: InteractiveElement[] = []
 
   /** 暂停执行（当前步跑完后停在下一步之前） */
   pause(): void {
@@ -280,8 +282,12 @@ export class AgentExecutor {
   private async observeState(mgr: MessageManager): Promise<void> {
     try {
       const state = await getBrowserState()
+      // 保存本步元素表，供危险动作判定按 index 解析被操作元素（页面每步重抓，编号仅本步有效）
+      this.lastElements = state.elements
       mgr.addBrowserState(state)
     } catch (e) {
+      // 读不到页面状态：清空上一步元素表，避免用陈旧编号误判危险动作
+      this.lastElements = []
       const msg = (e as Error)?.message ?? '未知错误'
       mgr.add(
         'user',
@@ -343,7 +349,10 @@ export class AgentExecutor {
       // 门禁判定：合并「工具风险×安全策略门槛」与「硬编码危险动作(click/敏感URL)」两处来源。
       // 需确认的动作在开启确认时经回调征询用户；需审批但无确认回调可用时，安全起见直接拦截。
       const gate = gateDecision(action.name)
-      const dangerous = isDangerousAction(action)
+      // 按 index 解析被操作元素（click/input_text 用），让危险判定看得见元素语义
+      const idx = typeof action.params.index === 'number' ? action.params.index : Number(action.params.index)
+      const targetEl = Number.isFinite(idx) ? this.lastElements.find((e) => e.index === idx) ?? null : null
+      const dangerous = isDangerousAction(action, targetEl)
       const needsGate = gate.needsConfirmation || (this.confirmDangerous && dangerous)
       if (needsGate) {
         if (opts.confirm) {

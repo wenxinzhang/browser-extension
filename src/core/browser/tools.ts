@@ -5,11 +5,8 @@
  * function calling 调用。每个工具声明参数 schema；点击类工具标记为潜在危险动作，
  * 供上层在开启确认时拦截。done 为终止工具。
  */
-import type { Tool, ToolResult, AgentAction } from '../types'
+import type { Tool, ToolResult, AgentAction, InteractiveElement } from '../types'
 import * as actions from './actions'
-
-/** 潜在危险动作的工具名集合（提交/下单/删除多由点击触发） */
-export const DANGEROUS_TOOLS = new Set(['click'])
 
 /** 终止工具名 */
 export const DONE_TOOL = 'done'
@@ -22,14 +19,60 @@ const DANGEROUS_URL_KEYWORDS = [
 ]
 
 /**
- * 判断一个动作是否需要用户确认
- *
- * click 恒为高风险（提交/下单多由点击触发）；navigate/open_tab 仅当目标 URL
- * 命中支付/删除类敏感关键词时才需确认，避免普通导航被频繁打断。
- * @param action 智能体决定的动作
+ * 元素文本命中即视为高风险的关键词（中英对照，小写子串匹配）。
+ * 聚焦于真正有副作用的操作——支付/下单、删除/注销、转账/提现；
+ * 刻意不含"搜索/提交/发送"等高频低危词，避免搜索、普通表单被频繁打断。
  */
-export function isDangerousAction(action: AgentAction): boolean {
-  if (DANGEROUS_TOOLS.has(action.name)) return true
+const DANGEROUS_TEXT_KEYWORDS = [
+  '购买', '下单', '订单', '支付', '付款', '结算', '充值', '转账', '提现', '打款', '确认收货',
+  '删除', '移除', '清空', '注销', '解绑', '卸载', '退订', '退出登录',
+  'checkout', 'payment', 'purchase', 'buy', 'place order', 'pay now',
+  'subscribe', 'donate', 'transfer', 'withdraw',
+  'delete', 'remove', 'uninstall', 'unsubscribe', 'deactivate', 'logout', 'sign out'
+]
+
+/**
+ * 点击这些语义类型的元素只是聚焦/选择/切换，无副作用，恒视为安全。
+ * （文本类输入、复选/单选、下拉、标签页）
+ */
+const BENIGN_CLICK_TYPES = new Set([
+  'text', 'search', 'email', 'tel', 'url', 'number', 'password',
+  'textarea', 'checkbox', 'radio', 'select', 'tab'
+])
+
+/** 元素文本是否命中高风险关键词（大小写不敏感） */
+function textHitsDanger(text: string): boolean {
+  const t = (text || '').toLowerCase()
+  return DANGEROUS_TEXT_KEYWORDS.some((k) => t.includes(k))
+}
+
+/**
+ * 判断一个动作是否需要用户确认（按被操作元素的语义，而非仅按动作类型）
+ *
+ * - click：文本框/复选/下拉/标签页等只聚焦或选择，恒安全；按钮/链接等仅当其文本
+ *   命中支付/下单/删除类关键词时才需确认。无法定位被点元素（页面已变化）时保守判危险。
+ * - input_text：仅"填完回车提交"（submit）才有副作用，是否危险取决于目标表单语义
+ *   （搜索框安全、支付/删除表单危险）；不提交的纯填写恒安全。
+ * - navigate/open_tab：仅当目标 URL 命中支付/删除类敏感关键词时才需确认。
+ *
+ * @param action 智能体决定的动作
+ * @param element 被操作的可交互元素（按 index 解析；解析不到传 null/undefined）
+ */
+export function isDangerousAction(action: AgentAction, element?: InteractiveElement | null): boolean {
+  if (action.name === 'click') {
+    // 无法定位被点元素（页面已变化/越界）→ 不知点到什么，保守要求确认
+    if (!element) return true
+    // 纯聚焦/选择类元素无副作用；其余（按钮/链接/可点击块）看文本语义
+    if (BENIGN_CLICK_TYPES.has(element.type)) return false
+    return textHitsDanger(element.text)
+  }
+  if (action.name === 'input_text') {
+    // 不提交（仅填写）无副作用；提交则等价于点提交按钮，按目标表单语义判定。
+    // Boolean 与执行侧 Boolean(args.submit) 口径对齐，防非规范真值绕过确认却仍提交
+    if (!Boolean(action.params.submit)) return false
+    if (!element) return true
+    return textHitsDanger(element.text)
+  }
   if (action.name === 'navigate' || action.name === 'open_tab') {
     const url = typeof action.params.url === 'string' ? action.params.url.toLowerCase() : ''
     return DANGEROUS_URL_KEYWORDS.some((k) => url.includes(k))
@@ -67,16 +110,19 @@ export const browserTools: Tool[] = [
   },
   {
     name: 'input_text',
-    description: '向指定编号的输入框填写文本。敏感字段（如密码）会被拒绝。',
+    description:
+      '向指定编号的输入框填写文本。敏感字段（如密码）会被拒绝。填搜索框时可将 submit 设为 true，填完自动回车提交，无需再找搜索按钮点击。',
     parameters: {
       type: 'object',
       properties: {
         index: { type: 'number', description: '输入框元素编号' },
-        text: { type: 'string', description: '要填写的文本' }
+        text: { type: 'string', description: '要填写的文本' },
+        submit: { type: 'boolean', description: '填写后是否回车提交（搜索框场景建议 true）' }
       },
       required: ['index', 'text']
     },
-    execute: async (args) => toResult(await actions.inputText(num(args.index), str(args.text)))
+    execute: async (args) =>
+      toResult(await actions.inputText(num(args.index), str(args.text), Boolean(args.submit)))
   },
   {
     name: 'scroll',
