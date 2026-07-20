@@ -1,0 +1,31 @@
+# 依赖
+node_modules/
+
+# 构建产物
+dist/
+dist.crx
+
+# 扩展签名私钥：绝不入库（泄露需重新生成密钥并作废旧包）
+*.pem
+dist.pem
+
+# AI 编码框架 / 助手配置（保留本地，不公开）
+.claude/
+.agents/
+.codex/
+.cursor/
+.gemini/
+.kiro/
+.trae/
+.windsurfrules
+CLAUDE.md
+
+# 内部文档：需求说明书、开发计划、原型设计图等（不公开）
+docs/
+
+# 操作系统 / 编辑器
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/
+*.log

@@ -1,0 +1,37 @@
+/**
+ * 智能体任务事件
+ *
+ * Executor 执行任务过程中向 UI 发出的事件流：步骤开始、思考、动作、动作结果、
+ * 请求用户介入、任务完成/失败。UI 据此实时渲染步骤过程视图。
+ * 与 agent-loop.ts 的 AgentEvent（纯对话工具循环）区分，这里面向多步浏览器任务。
+ */
+import type { AgentAction, AgentRole } from '../types'
+
+/** 任务执行事件 */
+export type TaskEvent =
+  | { type: 'step-start'; stepId: string; agent: AgentRole }
+  | { type: 'thinking'; stepId: string; agent: AgentRole; text: string }
+  | { type: 'action'; stepId: string; action: AgentAction }
+  | { type: 'action-result'; stepId: string; result: string; isError: boolean }
+  | { type: 'ask-user'; stepId: string; reason: string }
+  | { type: 'task-done'; result: string }
+  | { type: 'task-failed'; reason: string }
+
+/** 事件监听器 */
+export type TaskEventListener = (event: TaskEvent) => void
+
+/** 轻量事件分发器 */
+export class TaskEventBus {
+  private listeners = new Set<TaskEventListener>()
+
+  /** 订阅事件，返回取消订阅函数 */
+  on(listener: TaskEventListener): () => void {
+    this.listeners.add(listener)
+    return () => this.listeners.delete(listener)
+  }
+
+  /** 发出一个事件 */
+  emit(event: TaskEvent): void {
+    for (const l of this.listeners) l(event)
+  }
+}
