@@ -175,6 +175,9 @@ export class AgentExecutor {
    */
   private pushStep(step: AgentStep): void {
     this.steps.push(step)
+    // 落定终态即通知 UI：planner/validator/navigator-done 不走 action-result，
+    // 全靠此事件把步骤从"进行中"翻成 success/error（普通动作按 id 覆盖，幂等）。
+    this.bus.emit({ type: 'step-end', step })
   }
 
   /**

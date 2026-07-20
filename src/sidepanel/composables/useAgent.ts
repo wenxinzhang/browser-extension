@@ -87,6 +87,9 @@ function handleEvent(ev: TaskEvent): void {
   } else if (ev.type === 'action-result') {
     const cur = steps.value.find((s) => s.id === ev.stepId)
     if (cur) upsertStep({ ...cur, result: ev.result, status: ev.isError ? 'error' : 'success' })
+  } else if (ev.type === 'step-end') {
+    // 步骤终态：权威记录直接覆盖，把 planner/validator/navigator-done 从"进行中"翻面
+    upsertStep(ev.step)
   } else if (ev.type === 'task-done') {
     finalizeTask('done', ev.result)
     // 任务成功：把本次成功轨迹捕获为待确认剧本草稿（best-effort，不阻塞 UI）
