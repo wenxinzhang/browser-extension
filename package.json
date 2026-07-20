@@ -1,9 +1,10 @@
 {
   "name": "browser-agent-extension",
-  "version": "0.0.1",
+  "version": "0.0.2",
   "description": "跨网页悬浮智能体 Chrome 扩展（MV3）",
   "type": "module",
-  "private": true,
+  "license": "MIT",
+  "private": false,
   "scripts": {
     "build": "vite build",
     "dev": "vite build --watch",
