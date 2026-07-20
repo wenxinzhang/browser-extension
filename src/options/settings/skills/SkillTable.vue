@@ -7,20 +7,21 @@
     <table class="skill-table">
       <thead>
         <tr>
-          <th class="col-name">技能</th>
-          <th class="col-type">类型</th>
-          <th class="col-caps">绑定能力</th>
-          <th class="col-version">版本</th>
-          <th class="col-run">最近运行</th>
-          <th class="col-ops">启用</th>
+          <th class="col-name" scope="col">技能</th>
+          <th class="col-type" scope="col">类型</th>
+          <th class="col-caps" scope="col">绑定能力</th>
+          <th class="col-version" scope="col">版本</th>
+          <th class="col-run" scope="col">最近运行</th>
+          <th class="col-ops" scope="col">启用</th>
         </tr>
       </thead>
       <tbody>
         <SkillTableRow
-          v-for="s in paged"
+          v-for="(s, idx) in paged"
           :key="s.id"
           :skill="s"
           :selected="s.id === selectedId"
+          :drop-up="paged.length > 2 && idx >= paged.length - 2"
           @select="select"
           @toggle="onToggle"
           @edit="emit('edit', $event)"
@@ -63,9 +64,39 @@
     overflow: hidden;
   }
 
+  /* 固定布局：列宽只由下方百分比决定，与每页内容无关，
+     杜绝翻页时列宽跳变、窄列逐字竖排、末列被挤出裁切。 */
   .skill-table {
     width: 100%;
+    table-layout: fixed;
     border-collapse: collapse;
+  }
+
+  /* 操作列内是固定像素控件（开关36+间距8+更多26+内边距24≈94px），用固定列宽，
+     任意表宽下都恒定够宽、不被百分比压缩溢出；其余五列按比例分配剩余空间。
+     某列被容器查询隐藏后，其比例由其余百分比列归一化补齐（Chromium fixed 布局）。 */
+  .col-name {
+    width: 30%;
+  }
+
+  .col-type {
+    width: 13%;
+  }
+
+  .col-caps {
+    width: 23%;
+  }
+
+  .col-version {
+    width: 10%;
+  }
+
+  .col-run {
+    width: 14%;
+  }
+
+  .col-ops {
+    width: 96px;
   }
 
   .skill-table thead th {

@@ -18,9 +18,10 @@
       </thead>
       <tbody>
         <PolicyTableRow
-          v-for="p in paged"
+          v-for="(p, idx) in paged"
           :key="p.id"
           :policy="p"
+          :drop-up="paged.length > 2 && idx >= paged.length - 2"
           @edit="$emit('edit', $event)"
           @copy="$emit('copy', $event)"
           @remove="$emit('remove', $event)"

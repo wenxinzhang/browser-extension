@@ -47,7 +47,7 @@
         </label>
         <details ref="menuEl" name="tool-row-menu" class="more">
           <summary class="more-btn" aria-label="更多操作"><MoreIcon :size="16" /></summary>
-          <div class="more-menu">
+          <div class="more-menu" :class="{ 'drop-up': dropUp }">
             <button type="button" @click="pick('edit')">编辑</button>
             <button type="button" @click="pick('test')">运行测试</button>
             <button type="button" @click="pick('logs')">查看日志</button>
@@ -69,7 +69,7 @@
   import { MoreIcon } from '../../../sidepanel/ui/icons'
   import { useDismissDetails } from '../composables/useDismissDetails'
 
-  const props = defineProps<{ tool: ToolConfig; selected: boolean }>()
+  const props = defineProps<{ tool: ToolConfig; selected: boolean; dropUp?: boolean }>()
   const emit = defineEmits<{
     select: [id: string]
     toggle: [id: string, enabled: boolean]
@@ -257,6 +257,15 @@
     border: 1px solid var(--set-border-strong);
     border-radius: 8px;
     box-shadow: 0 6px 24px rgb(0 0 0 / 12%);
+  }
+
+  /* 底部行：菜单改为向上弹出，避免被 .table-wrap 的 overflow 裁掉、或盖住下方分页栏 */
+  .more-menu.drop-up {
+    top: auto;
+    bottom: 100%;
+    margin-top: 0;
+    margin-bottom: 4px;
+    box-shadow: 0 -6px 24px rgb(0 0 0 / 12%);
   }
 
   .more-menu button {

@@ -6,12 +6,14 @@
 <template>
   <tr class="skill-row" :class="{ selected }" @click="emit('select', skill.id)">
     <td class="col-name">
-      <span class="row-icon">{{ skill.icon }}</span>
-      <span class="name-text">
-        <span class="name-main">{{ skill.name }}</span>
-        <span class="name-code">{{ skill.code }}</span>
-      </span>
-      <span v-if="skill.builtin" class="builtin-badge">内置</span>
+      <div class="name-cell">
+        <span class="row-icon">{{ skill.icon }}</span>
+        <span class="name-text">
+          <span class="name-main">{{ skill.name }}</span>
+          <span class="name-code">{{ skill.code }}</span>
+        </span>
+        <span v-if="skill.builtin" class="builtin-badge">内置</span>
+      </div>
     </td>
     <td class="col-type">{{ categoryLabel }}</td>
     <td class="col-caps">
@@ -33,7 +35,7 @@
         </label>
         <details v-if="!skill.builtin" ref="menuEl" name="skill-row-menu" class="more">
           <summary class="more-btn" aria-label="更多操作"><MoreIcon :size="16" /></summary>
-          <div class="more-menu">
+          <div class="more-menu" :class="{ 'drop-up': dropUp }">
             <button type="button" @click="pick('edit')">编辑</button>
             <button type="button" class="danger" @click="pick('delete')">删除</button>
           </div>
@@ -51,7 +53,7 @@
   import { MoreIcon } from '../../../sidepanel/ui/icons'
   import { useDismissDetails } from '../composables/useDismissDetails'
 
-  const props = defineProps<{ skill: SkillConfig; selected: boolean }>()
+  const props = defineProps<{ skill: SkillConfig; selected: boolean; dropUp?: boolean }>()
   const emit = defineEmits<{
     select: [id: string]
     toggle: [id: string, enabled: boolean]
@@ -101,10 +103,13 @@
     vertical-align: middle;
   }
 
-  .col-name {
+  /* 名称单元格：flex 布局放在内层 div，td 本身保持 table-cell，
+     table-layout:fixed 才能按列宽约束它、名称过长走省略号而非撑破列 */
+  .name-cell {
     display: flex;
     gap: 8px;
     align-items: center;
+    min-width: 0;
   }
 
   .row-icon {
@@ -134,12 +139,28 @@
   }
 
   .builtin-badge {
+    flex-shrink: 0;
     padding: 1px 6px;
     font-size: 10px;
+    white-space: nowrap;
     color: var(--set-text-secondary);
     background: var(--set-page-bg);
     border: 1px solid var(--set-border-strong);
     border-radius: 999px;
+  }
+
+  /* 类型/版本/最近运行：单行省略，绝不逐字竖排换行 */
+  .col-type,
+  .col-version,
+  .col-run {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  /* 绑定能力：多标签在列内自动折行，但单个标签不被拦腰断字 */
+  .col-caps {
+    white-space: normal;
   }
 
   .cap-chip {
@@ -147,6 +168,7 @@
     padding: 1px 7px;
     margin: 1px 4px 1px 0;
     font-size: 11px;
+    white-space: nowrap;
     color: var(--set-text-secondary);
     background: var(--set-page-bg);
     border-radius: 6px;
@@ -231,6 +253,15 @@
     border: 1px solid var(--set-border-strong);
     border-radius: 8px;
     box-shadow: 0 6px 24px rgb(0 0 0 / 12%);
+  }
+
+  /* 底部行：菜单改为向上弹出，避免被 .table-wrap 的 overflow 裁掉、或盖住下方分页栏 */
+  .more-menu.drop-up {
+    top: auto;
+    bottom: 100%;
+    margin-top: 0;
+    margin-bottom: 4px;
+    box-shadow: 0 -6px 24px rgb(0 0 0 / 12%);
   }
 
   .more-menu button {

@@ -32,7 +32,7 @@
         <span class="op-sep" aria-hidden="true">|</span>
         <details ref="menuEl" class="more">
           <summary class="op-link more-btn">更多</summary>
-          <div class="more-menu">
+          <div class="more-menu" :class="{ 'drop-up': dropUp }">
             <button
               v-if="!policy.builtin"
               type="button"
@@ -56,7 +56,7 @@
   import PolicyStatusTag from './PolicyStatusTag.vue'
   import PolicyPriorityTag from './PolicyPriorityTag.vue'
 
-  const props = defineProps<{ policy: SecurityPolicyRule }>()
+  const props = defineProps<{ policy: SecurityPolicyRule; dropUp?: boolean }>()
   const emit = defineEmits<{
     (e: 'edit', id: string): void
     (e: 'copy', id: string): void
@@ -219,6 +219,15 @@
     border: 1px solid var(--set-border-strong);
     border-radius: 8px;
     box-shadow: 0 6px 24px rgb(0 0 0 / 12%);
+  }
+
+  /* 底部行：菜单改为向上弹出，避免被 .table-wrap 的 overflow 裁掉、或盖住下方分页栏 */
+  .more-menu.drop-up {
+    top: auto;
+    bottom: 100%;
+    margin-top: 0;
+    margin-bottom: 6px;
+    box-shadow: 0 -6px 24px rgb(0 0 0 / 12%);
   }
 
   .more-menu button {

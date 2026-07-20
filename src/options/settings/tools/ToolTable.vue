@@ -18,10 +18,11 @@
       </thead>
       <tbody>
         <ToolTableRow
-          v-for="t in paged"
+          v-for="(t, idx) in paged"
           :key="t.id"
           :tool="t"
           :selected="t.id === selectedId"
+          :drop-up="paged.length > 2 && idx >= paged.length - 2"
           @select="select"
           @toggle="onToggle"
           @edit="emit('edit', $event)"
