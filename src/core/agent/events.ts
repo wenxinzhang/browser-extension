@@ -5,11 +5,13 @@
  * 请求用户介入、任务完成/失败。UI 据此实时渲染步骤过程视图。
  * 与 agent-loop.ts 的 AgentEvent（纯对话工具循环）区分，这里面向多步浏览器任务。
  */
-import type { AgentAction, AgentRole } from '../types'
+import type { AgentAction, AgentRole, PlaybookHit } from '../types'
 
 /** 任务执行事件 */
 export type TaskEvent =
   | { type: 'step-start'; stepId: string; agent: AgentRole }
+  // 规划前命中并注入 Planner 的剧本经验（任务级、非某一步）；无命中则不发此事件
+  | { type: 'playbook-hit'; hits: PlaybookHit[] }
   | { type: 'thinking'; stepId: string; agent: AgentRole; text: string }
   | { type: 'action'; stepId: string; action: AgentAction }
   | { type: 'action-result'; stepId: string; result: string; isError: boolean }

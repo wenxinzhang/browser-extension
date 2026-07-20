@@ -37,6 +37,7 @@
       v-if="task"
       :task="task"
       :steps="steps"
+      :playbook-hits="playbookHits"
       :running="running"
       :paused="paused"
       :pending-confirm="pendingConfirm"
@@ -125,7 +126,7 @@
     useChat()
   const { route: routeInput } = useRouter()
   const {
-    task, steps, running, paused, pendingConfirm, taskError,
+    task, steps, playbookHits, running, paused, pendingConfirm, taskError,
     runTask, pause, resume, stop: stopTask, resolveConfirm, clearTask
   } = useAgent()
   const { loadCommands, runInput } = useCommands()

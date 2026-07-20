@@ -66,6 +66,37 @@ describe('migrateSkill', () => {
     expect(s.version).toBe('v2.0.0')
     expect(s.invocationCount7d).toBe(99)
   })
+
+  it('保留 workflow 类剧本正文（playbook）与命中统计', () => {
+    const s = migrateSkill({
+      id: 's4',
+      name: '搜索剧本',
+      category: 'workflow',
+      playbook: {
+        intent: '在站内搜索关键词',
+        planSteps: ['打开首页', '输入关键词', '提交'],
+        actionHints: ['搜索优先 input_text(submit:true)'],
+        sourceExample: '示例任务原文',
+        hitTotal: 5,
+        hitSuccess: 4,
+        lastHitAt: 1234
+      }
+    })
+    // 剧本正文不能在迁移中被丢弃（否则永远匹配不上、无法注入）
+    expect(s.playbook).toBeDefined()
+    expect(s.playbook?.intent).toBe('在站内搜索关键词')
+    expect(s.playbook?.planSteps).toEqual(['打开首页', '输入关键词', '提交'])
+    expect(s.playbook?.actionHints).toEqual(['搜索优先 input_text(submit:true)'])
+    // 命中统计需完好，供成功率排序
+    expect(s.playbook?.hitTotal).toBe(5)
+    expect(s.playbook?.hitSuccess).toBe(4)
+    expect(s.playbook?.lastHitAt).toBe(1234)
+  })
+
+  it('无 playbook 的技能迁移后 playbook 为 undefined', () => {
+    const s = migrateSkill({ id: 's5', name: 'x', context: 'none' })
+    expect(s.playbook).toBeUndefined()
+  })
 })
 
 describe('buildSeedSkills / buildSeedLogs', () => {

@@ -15,6 +15,7 @@ import type {
   MemoryChangeLog,
   MemoryHitLog,
   PendingMemory,
+  PendingPlaybook,
   ToolRunLog,
   ToolChangeLog,
   RunLog,
@@ -83,6 +84,11 @@ interface AgentDB extends DBSchema {
     value: PendingMemory
     indexes: { 'by-status': string; 'by-created': number }
   }
+  pendingPlaybooks: {
+    key: string
+    value: PendingPlaybook
+    indexes: { 'by-status': string; 'by-created': number }
+  }
   toolRunLogs: {
     key: string
     value: ToolRunLog
@@ -121,7 +127,7 @@ interface AgentDB extends DBSchema {
 }
 
 const DB_NAME = 'ag-agent-db'
-const DB_VERSION = 8
+const DB_VERSION = 9
 
 let dbPromise: Promise<IDBPDatabase<AgentDB>> | null = null
 
@@ -203,6 +209,12 @@ function getDB(): Promise<IDBPDatabase<AgentDB>> {
 
           const kbChunks = db.createObjectStore('kbChunks', { keyPath: 'id' })
           kbChunks.createIndex('by-doc', 'docId')
+        }
+        if (oldVersion < 9) {
+          // 任务剧本：成功任务自动捕获的待确认剧本草稿（与正式技能列表隔离）
+          const pendingPlaybooks = db.createObjectStore('pendingPlaybooks', { keyPath: 'id' })
+          pendingPlaybooks.createIndex('by-status', 'status')
+          pendingPlaybooks.createIndex('by-created', 'createdAt')
         }
       }
     })
@@ -474,6 +486,31 @@ export async function listPendingMemories(): Promise<PendingMemory[]> {
 export async function deletePendingMemory(id: string): Promise<void> {
   const db = await getDB()
   await db.delete('pendingMemories', id)
+}
+
+// ============ 待确认剧本 ============
+
+/** 保存（新增或更新）一条待确认剧本 */
+export async function putPendingPlaybook(item: PendingPlaybook): Promise<void> {
+  const db = await getDB()
+  await db.put('pendingPlaybooks', toPlain(item))
+}
+
+/**
+ * 获取待确认（status==='pending'）剧本，按创建时间倒序。
+ * 只返回 pending：已转正（confirmed）/已忽略（ignored）的残留记录不参与展示与去重合并，
+ * 避免转正后 delete 失败的孤儿草稿被再次命中合并或重复转正。
+ */
+export async function listPendingPlaybooks(): Promise<PendingPlaybook[]> {
+  const db = await getDB()
+  const all = await db.getAll('pendingPlaybooks')
+  return all.filter((p) => p.status === 'pending').sort((a, b) => b.createdAt - a.createdAt)
+}
+
+/** 删除一条待确认剧本 */
+export async function deletePendingPlaybook(id: string): Promise<void> {
+  const db = await getDB()
+  await db.delete('pendingPlaybooks', id)
 }
 
 // ============ 工具运行日志 ============

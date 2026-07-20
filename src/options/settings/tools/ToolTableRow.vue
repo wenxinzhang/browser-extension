@@ -200,8 +200,14 @@
     border-radius: 6px;
   }
 
+  /* 状态列不换行，避免「已启用」等文案在窄栏下逐字竖排 */
+  .col-status {
+    white-space: nowrap;
+  }
+
   .status-dot {
     display: inline-block;
+    flex-shrink: 0;
     width: 8px;
     height: 8px;
     margin-right: 6px;

@@ -30,6 +30,27 @@
         </label>
       </section>
 
+      <!-- 分组（仅剧本技能）：剧本内容，即命中相似任务时注入 Planner 的「已验证经验」正文 -->
+      <section v-if="hasPlaybook" class="group">
+        <h4 class="group-title">剧本内容</h4>
+        <p class="group-hint">命中相似任务时，以下意图与步骤会作为「已验证经验」注入规划，减少试错。</p>
+
+        <label class="field">
+          <span class="label">意图</span>
+          <input v-model="playbookIntent" class="input" placeholder="这个剧本解决什么任务" />
+        </label>
+
+        <label class="field">
+          <span class="label">计划步骤（每行一步）</span>
+          <textarea v-model="planStepsText" rows="5" class="input" placeholder="打开首页&#10;输入关键词&#10;提交搜索"></textarea>
+        </label>
+
+        <label class="field">
+          <span class="label">动作要点（每行一条，可选）</span>
+          <textarea v-model="actionHintsText" rows="3" class="input" placeholder="搜索优先 input_text(submit:true)"></textarea>
+        </label>
+      </section>
+
       <!-- 分组二：分类与风险 -->
       <section class="group">
         <h4 class="group-title">分类与风险</h4>
@@ -146,6 +167,12 @@
   const saving = ref(false)
   const formError = ref<string | null>(null)
 
+  // —— 剧本正文（仅剧本技能可编辑；步骤/要点以「每行一条」文本编辑，保存时拆回数组）——
+  const hasPlaybook = computed(() => !!props.skill?.playbook)
+  const playbookIntent = ref('')
+  const planStepsText = ref('')
+  const actionHintsText = ref('')
+
   /** 用传入技能初始化草稿 */
   watch(
     () => props.skill,
@@ -165,9 +192,21 @@
         enabled: s.enabled
       })
       keywordsText.value = s.triggerRules.keywords.join(', ')
+      // 剧本正文：每行一条，便于文本编辑
+      playbookIntent.value = s.playbook?.intent ?? ''
+      planStepsText.value = (s.playbook?.planSteps ?? []).join('\n')
+      actionHintsText.value = (s.playbook?.actionHints ?? []).join('\n')
     },
     { immediate: true }
   )
+
+  /** 把「每行一条」文本拆为去空数组 */
+  function linesToArray(text: string): string[] {
+    return text
+      .split('\n')
+      .map((l) => l.trim())
+      .filter(Boolean)
+  }
 
   const danger = computed(() => scanDangerousCommand(draft.command))
   const highRisk = computed(() => ['L3', 'L4', 'L5'].includes(draft.riskLevel) || danger.value.length > 0)
@@ -190,7 +229,19 @@
       .split(/[,，]/)
       .map((k) => k.trim())
       .filter(Boolean)
+    // 仅剧本技能回写 playbook：保留 hitTotal/hitSuccess/lastHitAt 等命中统计（编辑正文不应清零）
+    const playbook: Partial<SkillConfig> = props.skill?.playbook
+      ? {
+          playbook: {
+            ...props.skill.playbook,
+            intent: playbookIntent.value.trim(),
+            planSteps: linesToArray(planStepsText.value),
+            actionHints: linesToArray(actionHintsText.value)
+          }
+        }
+      : {}
     return {
+      ...playbook,
       icon: draft.icon || '⚡',
       name: draft.name.trim(),
       code: draft.code.trim(),
@@ -270,6 +321,13 @@
     font-size: 13px;
     font-weight: 600;
     color: var(--set-text-primary);
+  }
+
+  .group-hint {
+    margin: -4px 0 0;
+    font-size: 12px;
+    line-height: 1.5;
+    color: var(--set-text-secondary);
   }
 
   .grid {

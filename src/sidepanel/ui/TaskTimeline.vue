@@ -13,6 +13,14 @@
     </div>
 
     <div ref="listEl" class="task-steps">
+      <!-- 参考剧本：命中并注入 Planner 的已验证经验（任务级，规划阶段起就展示） -->
+      <div v-if="playbookHits.length" class="task-playbooks" role="note">
+        <span class="pb-label">📘 参考剧本</span>
+        <span v-for="h in playbookHits" :key="h.id" class="pb-chip" :title="h.name">
+          <span class="pb-icon">{{ h.icon }}</span>{{ h.name }}
+        </span>
+      </div>
+
       <p v-if="steps.length === 0" class="task-empty">正在规划…</p>
       <StepCard v-for="s in steps" :key="s.id" :step="s" />
 
@@ -44,12 +52,13 @@
 
 <script setup lang="ts">
   import { computed, nextTick, ref, watch } from 'vue'
-  import type { AgentAction, AgentStep, Task } from '../../core/types'
+  import type { AgentAction, AgentStep, PlaybookHit, Task } from '../../core/types'
   import StepCard from './StepCard.vue'
 
   const props = defineProps<{
     task: Task
     steps: AgentStep[]
+    playbookHits: PlaybookHit[]
     running: boolean
     paused: boolean
     pendingConfirm: { action: AgentAction; reason: string } | null
@@ -162,6 +171,46 @@
     font-size: 13px;
     color: var(--ag-text-secondary);
     text-align: center;
+  }
+
+  /* 参考剧本横条：命中的已验证经验，标签 + 若干剧本 chip */
+  .task-playbooks {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    align-items: center;
+    padding: 8px 10px;
+    margin-bottom: 10px;
+    background: var(--ag-primary-light);
+    border: 1px solid var(--ag-border);
+    border-radius: var(--ag-radius-card);
+  }
+
+  .pb-label {
+    font-size: 11px;
+    font-weight: 700;
+    color: var(--ag-primary);
+  }
+
+  .pb-chip {
+    display: inline-flex;
+    gap: 4px;
+    align-items: center;
+    max-width: 100%;
+    padding: 2px 8px;
+    overflow: hidden;
+    font-size: 11px;
+    color: var(--ag-text-primary);
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    background: var(--ag-card-bg);
+    border: 1px solid var(--ag-border-strong);
+    border-radius: 999px;
+  }
+
+  .pb-icon {
+    flex-shrink: 0;
+    font-size: 12px;
   }
 
   .task-result {

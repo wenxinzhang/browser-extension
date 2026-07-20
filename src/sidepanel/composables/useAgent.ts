@@ -5,13 +5,14 @@
  * 暴露运行/暂停/继续/停止与危险动作确认。任务与步骤持久化到 IndexedDB。
  */
 import { ref } from 'vue'
-import type { AgentAction, AgentStep, ModelConfig, Task } from '../../core/types'
+import type { AgentAction, AgentStep, ModelConfig, PlaybookHit, Task } from '../../core/types'
 import { AgentExecutor, type AgentModels } from '../../core/agent/executor'
 import type { TaskEvent } from '../../core/agent/events'
 import { getModels, getPreferences, resolveActiveModel } from '../../core/store/settings'
 import { putTask, putTaskStep } from '../../core/store/db'
 import { newId } from '../../core/util/id'
 import { initToolGate } from '../../core/tools/toolGate'
+import { captureFromTask } from '../../core/agent/playbook/capture'
 
 // 初始化工具启停闸门（幂等）：任务编排路径也须遵守工具停用状态
 void initToolGate()
@@ -20,6 +21,8 @@ void initToolGate()
 const task = ref<Task | null>(null)
 /** 当前任务的步骤列表（响应式，实时追加） */
 const steps = ref<AgentStep[]>([])
+/** 本次任务命中并注入 Planner 的剧本（响应式，供任务视图标注"参考剧本"） */
+const playbookHits = ref<PlaybookHit[]>([])
 /** 是否有任务正在运行 */
 const running = ref(false)
 /** 是否已暂停 */
@@ -73,6 +76,8 @@ function handleEvent(ev: TaskEvent): void {
   const now = Date.now()
   if (ev.type === 'step-start') {
     upsertStep({ id: ev.stepId, agent: ev.agent, thinking: '', status: 'running', createdAt: now })
+  } else if (ev.type === 'playbook-hit') {
+    playbookHits.value = ev.hits
   } else if (ev.type === 'thinking') {
     const cur = steps.value.find((s) => s.id === ev.stepId)
     if (cur) upsertStep({ ...cur, thinking: ev.text })
@@ -84,6 +89,11 @@ function handleEvent(ev: TaskEvent): void {
     if (cur) upsertStep({ ...cur, result: ev.result, status: ev.isError ? 'error' : 'success' })
   } else if (ev.type === 'task-done') {
     finalizeTask('done', ev.result)
+    // 任务成功：把本次成功轨迹捕获为待确认剧本草稿（best-effort，不阻塞 UI）
+    if (task.value) {
+      const { id, prompt } = task.value
+      void captureFromTask(prompt, steps.value, id).catch(() => undefined)
+    }
   } else if (ev.type === 'task-failed') {
     finalizeTask('failed', ev.reason)
   }
@@ -121,6 +131,7 @@ async function runTask(prompt: string, threadId: string): Promise<void> {
   }
   task.value = newTask
   steps.value = []
+  playbookHits.value = []
   await putTask(newTask)
 
   executor = new AgentExecutor()
@@ -180,13 +191,14 @@ function clearTask(): void {
   if (running.value) return
   task.value = null
   steps.value = []
+  playbookHits.value = []
   taskError.value = null
 }
 
 /** 智能体任务 composable */
 export function useAgent() {
   return {
-    task, steps, running, paused, pendingConfirm, taskError,
+    task, steps, playbookHits, running, paused, pendingConfirm, taskError,
     runTask, pause, resume, stop, resolveConfirm, clearTask
   }
 }

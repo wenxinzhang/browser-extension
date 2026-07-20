@@ -5,7 +5,9 @@
  * Navigator 产出结果后由 Validator 校验；未通过则带原因回到 Planner 重新规划。
  * 全程发出 TaskEvent 供 UI 渲染。支持暂停/继续/停止；危险动作在开启确认时经回调确认。
  */
-import type { AgentAction, AgentStep, InteractiveElement, ModelConfig, Preferences, Tool } from '../types'
+import type {
+  AgentAction, AgentStep, InteractiveElement, ModelConfig, PlaybookHit, Preferences, Tool
+} from '../types'
 import type { ToolDef } from '../llm'
 import { newId } from '../util/id'
 import { getBrowserState, formatBrowserStateSafe } from '../browser/state'
@@ -18,6 +20,8 @@ import { MessageManager } from './messages'
 import { NAVIGATOR_PROMPT, decideNavigatorAction } from './roles/navigator'
 import { makePlan } from './roles/planner'
 import { validateResult } from './roles/validator'
+import { buildPlaybookInjection } from './playbook/match'
+import { recordPlaybookOutcome } from './playbook/feedback'
 
 /** 浏览器动作工具名 → Tool 映射（执行时按名查找） */
 const TOOL_MAP: Map<string, Tool> = new Map(browserTools.map((t) => [t.name, t]))
@@ -80,6 +84,12 @@ export class AgentExecutor {
   private confirmDangerous = true
   /** 最近一次 observe 抓到的可交互元素表（供危险动作判定按 index 解析被操作元素） */
   private lastElements: InteractiveElement[] = []
+  /** 本次任务命中的剧本注入文本（规划前解析一次；无匹配为空，规划照常从零进行） */
+  private playbookInjection = ''
+  /** 本次任务被注入的剧本技能 ID（任务结束时据此记命中成功/失败反馈） */
+  private injectedSkillIds: string[] = []
+  /** 本次任务命中的剧本展示信息（供 UI 标注"参考剧本"；无命中为空） */
+  private playbookHits: PlaybookHit[] = []
 
   /** 暂停执行（当前步跑完后停在下一步之前） */
   pause(): void {
@@ -184,6 +194,29 @@ export class AgentExecutor {
       this.confirmDangerous = opts.prefs.confirmDangerousActions
     }
 
+    // 规划前解析一次剧本注入：命中相似任务的已验证经验则注入 Planner，助其首轮出对计划、
+    // 少走弯路。best-effort——无匹配/失败均为空，规划照常从零进行（零回归）。
+    try {
+      const injection = await buildPlaybookInjection(taskPrompt, this.abort.signal)
+      this.playbookInjection = injection?.text ?? ''
+      this.injectedSkillIds = injection?.skillIds ?? []
+      this.playbookHits = injection?.hits ?? []
+    } catch {
+      this.playbookInjection = ''
+      this.injectedSkillIds = []
+      this.playbookHits = []
+    }
+    // UI 通知与注入状态解耦：emit 独立包 try，listener 抛错不得回滚已算好的注入
+    // （否则 Planner 拿不到经验、injectedSkillIds 被清空致 finish() 漏记反馈）。
+    // 命中才发（任务级，规划开始前）；无命中不发事件。
+    if (this.playbookHits.length) {
+      try {
+        this.bus.emit({ type: 'playbook-hit', hits: this.playbookHits })
+      } catch {
+        // UI 通知失败静默，不影响核心注入与反馈
+      }
+    }
+
     for (let round = 0; round < MAX_PLAN_ROUNDS; round++) {
       if (this.abort.signal.aborted) return this.finish('failed', '任务已停止')
 
@@ -232,7 +265,12 @@ export class AgentExecutor {
     const stepId = newId()
     this.bus.emit({ type: 'step-start', stepId, agent: 'planner' })
     const stateText = await formatBrowserStateSafe()
-    const context = failureReason ? `${stateText}\n\n上一轮情况：${failureReason}` : stateText
+    // 拼接规划上下文：页面状态 +（命中的剧本经验）+（上一轮失败原因）。
+    // 剧本经验作为"已验证思路"供 Planner 优先参考；重规划时失败原因同在，Planner 自行权衡。
+    const parts = [stateText]
+    if (this.playbookInjection) parts.push(this.playbookInjection)
+    if (failureReason) parts.push(`上一轮情况：${failureReason}`)
+    const context = parts.join('\n\n')
     const plan = await makePlan(opts.models.planner, taskPrompt, context, this.abort.signal)
     if (this.abort.signal.aborted) return { result: '', aborted: true }
 
@@ -396,6 +434,11 @@ export class AgentExecutor {
   private finish(status: 'done' | 'failed', result: string): RunResult {
     if (status === 'done') this.bus.emit({ type: 'task-done', result })
     else this.bus.emit({ type: 'task-failed', reason: result })
+    // 给被注入的剧本记一次命中成功/失败（升降权/自动停用/按需精炼）。fire-and-forget：
+    // best-effort 且不阻塞任务收尾；无注入剧本时 recordPlaybookOutcome 内部直接返回。
+    if (this.injectedSkillIds.length) {
+      void recordPlaybookOutcome(this.injectedSkillIds, status === 'done').catch(() => undefined)
+    }
     return { status, result, steps: this.getSteps() }
   }
 }

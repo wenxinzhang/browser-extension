@@ -11,6 +11,9 @@
 
     <SkillsOverview />
 
+    <!-- 待确认剧本：成功任务自动沉淀的可复用剧本，审阅后启用为技能 -->
+    <PendingPlaybookList @enabled="onPlaybookEnabled" @ignored="showToast('已忽略该剧本', 'ok')" />
+
     <div class="skills-workspace">
       <SkillCategoryPanel class="ws-category" />
       <div class="ws-main">
@@ -85,13 +88,23 @@
   import SkillUploadDialog from './SkillUploadDialog.vue'
   import SkillVersionDialog from './SkillVersionDialog.vue'
   import SkillTestDialog from './SkillTestDialog.vue'
+  import PendingPlaybookList from './PendingPlaybookList.vue'
+  import { usePendingPlaybooks } from './usePendingPlaybooks'
 
   const { all, error, loaded, load, select, setEnabled, remove } = useSkillsAdmin()
+  const { loaded: pbLoaded, load: loadPending } = usePendingPlaybooks()
   const { bindModal } = useSettingsModal()
 
   onMounted(() => {
     if (!loaded.value) void load()
+    if (!pbLoaded.value) void loadPending()
   })
+
+  /** 待确认剧本启用为技能后：刷新技能列表并提示 */
+  async function onPlaybookEnabled(name: string): Promise<void> {
+    await load()
+    showToast(`已启用剧本「${name}」`, 'ok')
+  }
 
   // —— 弹层可见性与目标 ——
   const showEditor = ref(false)

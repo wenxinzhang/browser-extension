@@ -102,6 +102,7 @@
     }
 
     .col-scope,
+    .col-type,
     .col-updated {
       display: none;
     }

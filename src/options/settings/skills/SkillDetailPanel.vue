@@ -53,6 +53,7 @@
 
       <div class="tab-body">
         <SkillBasicInfo v-if="activeTab === 'basic'" :skill="skill" />
+        <SkillPlaybookInfo v-else-if="activeTab === 'playbook'" :skill="skill" />
         <SkillCliBinding v-else-if="activeTab === 'cli'" :skill="skill" />
         <SkillTriggerRules v-else-if="activeTab === 'trigger'" :skill="skill" />
         <SkillPermissionControl v-else-if="activeTab === 'perm'" :skill="skill" />
@@ -75,11 +76,12 @@
 </template>
 
 <script setup lang="ts">
-  import { ref, computed } from 'vue'
+  import { ref, computed, watch } from 'vue'
   import { useSkillsAdmin } from './useSkillsAdmin'
   import { RISK_META, CATEGORY_LABEL } from './skillMeta'
   import { PlayIcon, HistoryIcon } from '../../../sidepanel/ui/icons'
   import SkillBasicInfo from './SkillBasicInfo.vue'
+  import SkillPlaybookInfo from './SkillPlaybookInfo.vue'
   import SkillCliBinding from './SkillCliBinding.vue'
   import SkillTriggerRules from './SkillTriggerRules.vue'
   import SkillPermissionControl from './SkillPermissionControl.vue'
@@ -95,16 +97,26 @@
   const { selected } = useSkillsAdmin()
   const skill = selected
 
-  type TabKey = 'basic' | 'cli' | 'trigger' | 'perm' | 'logs'
+  type TabKey = 'basic' | 'playbook' | 'cli' | 'trigger' | 'perm' | 'logs'
   const activeTab = ref<TabKey>('basic')
 
-  const tabs: { key: TabKey; label: string }[] = [
+  // 剧本页签仅对含 playbook 的 workflow 类技能显示
+  const tabs = computed<{ key: TabKey; label: string }[]>(() => [
     { key: 'basic', label: '基本信息' },
+    ...(skill.value?.playbook ? [{ key: 'playbook' as TabKey, label: '剧本' }] : []),
     { key: 'cli', label: 'CLI 绑定' },
     { key: 'trigger', label: '触发规则' },
     { key: 'perm', label: '权限控制' },
     { key: 'logs', label: '运行日志' }
-  ]
+  ])
+
+  // 切换到无剧本的技能时，若当前停在剧本页签则回落到基本信息
+  watch(
+    () => skill.value?.id,
+    () => {
+      if (!tabs.value.some((t) => t.key === activeTab.value)) activeTab.value = 'basic'
+    }
+  )
 
   const risk = computed(() => (skill.value ? RISK_META[skill.value.riskLevel] : RISK_META.L0))
   const categoryLabel = computed(() => (skill.value ? CATEGORY_LABEL[skill.value.category] : ''))

@@ -558,6 +558,16 @@ export interface Skill {
   builtin: boolean
 }
 
+/** 命中并被注入 Planner 的剧本（仅展示所需字段），供 UI 在任务视图标注"参考剧本" */
+export interface PlaybookHit {
+  /** 剧本技能 ID */
+  id: string
+  /** 剧本技能名称 */
+  name: string
+  /** 图标（emoji 或简短标识） */
+  icon: string
+}
+
 // ============ Skill 管理台（SkillConfig 为 Skill 的超集，运行时读到的旧字段不受影响） ============
 
 /** 技能运行状态 */
@@ -657,6 +667,30 @@ export interface SkillVersion {
 }
 
 /**
+ * 任务剧本正文（沉淀自成功任务的可复用经验）
+ *
+ * 挂在 workflow 类 SkillConfig.playbook 上：命中相似任务时把 intent/planSteps/actionHints
+ * 作为「已验证思路」注入 Planner 规划前上下文，使其首轮即产出正确计划、省去多轮试错。
+ * 只存泛化的思路模式（无 DOM 编号、无具体个例值），随命中统计自动升降权与精炼。
+ */
+export interface PlaybookBody {
+  /** 泛化意图（如"在视频站搜索并播放指定视频"） */
+  intent: string
+  /** 高层计划步骤（泛化、无 DOM 编号） */
+  planSteps: string[]
+  /** 动作要点（如"搜索优先 input_text(submit:true)"） */
+  actionHints: string[]
+  /** 来源任务原文（脱敏，供审阅参考） */
+  sourceExample?: string
+  /** 累计命中次数 */
+  hitTotal: number
+  /** 命中且任务成功次数（成功率 = hitSuccess / hitTotal） */
+  hitSuccess: number
+  /** 最近命中时间（毫秒时间戳） */
+  lastHitAt?: number
+}
+
+/**
  * 技能完整配置（管理台使用，是 Skill 的超集）
  *
  * 继承 Skill 的 id/name/icon/promptTemplate/context/builtin，保证侧边栏运行时消费方零破坏；
@@ -715,6 +749,38 @@ export interface SkillConfig extends Skill {
   updatedBy?: string
   /** 更新时间（ISO 字符串） */
   updatedAt?: string
+  /** 任务剧本正文（存在即表示这是沉淀自成功任务的 workflow 类剧本技能） */
+  playbook?: PlaybookBody
+}
+
+/** 待确认剧本状态：待确认 / 已启用 / 已忽略 */
+export type PendingPlaybookStatus = 'pending' | 'confirmed' | 'ignored'
+
+/**
+ * 待确认剧本（成功任务自动捕获的剧本草稿，存 IndexedDB）
+ *
+ * 与正式技能列表隔离：task-done 后由 capture 抽取入库，用户在 Skills 管理台审阅
+ * 意图/触发词/计划步骤后启用（落为 workflow 类 SkillConfig）或忽略，不污染技能列表。
+ */
+export interface PendingPlaybook {
+  id: string
+  /** 泛化意图（同时作为建议技能名的基础） */
+  intent: string
+  /** 高层计划步骤（泛化） */
+  planSteps: string[]
+  /** 动作要点 */
+  actionHints: string[]
+  /** 建议的触发关键词（供匹配用，用户可编辑） */
+  keywords: string[]
+  /** 来源任务原文（脱敏，供审阅参考） */
+  sourceExample?: string
+  /** 来源任务 ID */
+  sourceTaskId?: string
+  /** 状态 */
+  status: PendingPlaybookStatus
+  /** 累计被同类成功任务命中的次数（首次捕获为 1，每次去重合并 +1）；达阈值自动启用。旧数据缺省视为 1 */
+  hitCount?: number
+  createdAt: number
 }
 
 // ============ 记忆 ============

@@ -344,7 +344,9 @@ export function migrateSkill(raw: LegacySkill): SkillConfig {
     createdBy: raw.createdBy,
     createdAt: raw.createdAt ?? now,
     updatedBy: raw.updatedBy,
-    updatedAt: raw.updatedAt ?? now
+    updatedAt: raw.updatedAt ?? now,
+    // —— workflow 类剧本正文（存在即为剧本技能；漏拷会使转正后永远匹配不上、无法注入）——
+    playbook: raw.playbook
   }
 }
 

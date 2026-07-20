@@ -106,12 +106,14 @@
 
   .name-main {
     display: flex;
+    flex-wrap: nowrap;
     gap: 6px;
     align-items: center;
   }
 
   .name-text {
     font-weight: 500;
+    white-space: nowrap;
   }
 
   .builtin-badge {
@@ -145,6 +147,11 @@
     border-radius: 4px;
   }
 
+  /* 名称列留足宽度，容纳「名称 + 内置徽章」一行显示 */
+  .col-name {
+    min-width: 200px;
+  }
+
   .col-type {
     color: var(--set-text-secondary);
     white-space: nowrap;
@@ -172,17 +179,25 @@
     font-variant-numeric: tabular-nums;
   }
 
+  /* 操作列：不换行，保证「编辑 | 复制 | 更多」始终一行 */
+  .col-ops {
+    white-space: nowrap;
+  }
+
   /* 操作列：文字链接「编辑 | 复制 | 更多」 */
   .ops {
     display: flex;
+    flex-wrap: nowrap;
     gap: 8px;
     align-items: center;
   }
 
   .op-link {
+    flex-shrink: 0;
     padding: 0;
     font-size: 13px;
     color: var(--set-primary);
+    white-space: nowrap;
     cursor: pointer;
     background: transparent;
     border: none;
@@ -259,9 +274,10 @@
     white-space: nowrap;
   }
 
-  /* 与 PolicyTable 表头降列一致：窄内容宽度隐藏「适用范围」「更新时间」单元格 */
+  /* 与 PolicyTable 表头降列一致：窄内容宽度隐藏「适用范围」「策略类型」「更新时间」单元格 */
   @container security-page (max-width: 1040px) {
     .col-scope,
+    .col-type,
     .col-updated {
       display: none;
     }
