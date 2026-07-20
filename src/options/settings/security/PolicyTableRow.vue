@@ -55,6 +55,7 @@
   import { scopeSummary } from './securityMeta'
   import PolicyStatusTag from './PolicyStatusTag.vue'
   import PolicyPriorityTag from './PolicyPriorityTag.vue'
+  import { useDismissDetails } from '../composables/useDismissDetails'
 
   const props = defineProps<{ policy: SecurityPolicyRule; dropUp?: boolean }>()
   const emit = defineEmits<{
@@ -65,6 +66,8 @@
 
   /** 更多菜单 <details> 引用（选完收起） */
   const menuEl = ref<HTMLDetailsElement | null>(null)
+  // 点击菜单外部 / 按 Esc 时自动收起（原生 details 不含此行为，与工具表体验对齐）
+  useDismissDetails(menuEl)
 
   /** 适用范围摘要（空域→全体成员；text 列内可见、full 供 title 展示完整列表） */
   const scope = computed(() => scopeSummary(props.policy.scope))
