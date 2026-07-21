@@ -161,3 +161,28 @@ export async function listModels(config: ModelConfig, signal?: AbortSignal): Pro
   const unique = collected.filter((m) => (seen.has(m.id) ? false : (seen.add(m.id), true)))
   return unique.sort((a, b) => a.id.localeCompare(b.id))
 }
+
+/**
+ * 规范化 API 地址：用户只填裸域名（无路径）时按 provider 自动补版本段
+ * （gemini→/v1beta，其余→/v1）；已带任意路径则原样保留，尊重用户显式输入。
+ * 无法解析为合法 URL 时仅去尾部斜杠兜底，不强行改写。
+ *
+ * 置于 core 层供设置页（useModelSettings）与聊天配置工具（modelConfigTools）共用，
+ * 保证「不用加 /v1」的补全规则两处一致。
+ * @param url 用户输入的地址
+ * @param provider 该模型的 provider（决定补哪个版本段）
+ */
+export function normalizeApiUrl(url: string, provider: ModelConfig['provider']): string {
+  const trimmed = url.trim().replace(/\/+$/, '')
+  if (!trimmed) return trimmed
+  let u: URL
+  try {
+    u = new URL(trimmed)
+  } catch {
+    return trimmed
+  }
+  // 已有路径段（/v1、/v1beta、自建网关前缀等）视为用户已指定，不再补
+  if (u.pathname && u.pathname !== '/') return trimmed
+  const seg = provider === 'gemini' ? '/v1beta' : '/v1'
+  return `${u.origin}${seg}`
+}

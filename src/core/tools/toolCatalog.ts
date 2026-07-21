@@ -14,6 +14,7 @@
 import type { ToolCategory, ToolRiskLevel, ToolProtocol } from '../types'
 import { builtinTools } from './builtin'
 import { memoryTools } from './memoryTools'
+import { modelConfigTools } from './modelConfigTools'
 import { browserTools, DONE_TOOL } from '../browser/tools'
 
 /** 一个真实工具的目录条目（运行时定义 + 默认管理元数据） */
@@ -45,6 +46,11 @@ const DEFAULT_META: Record<string, DefaultMeta> = {
   extract_content: { category: 'page', riskLevel: 'L1', icon: '📑' },
   // —— 记忆维护类 ——
   update_memory: { category: 'file', riskLevel: 'L2', icon: '🧠' },
+  // —— 模型配置类 ——
+  list_models: { category: 'api', riskLevel: 'L1', icon: '📋' },
+  configure_model: { category: 'api', riskLevel: 'L3', icon: '⚙️' },
+  switch_model: { category: 'api', riskLevel: 'L2', icon: '🔀' },
+  delete_model: { category: 'api', riskLevel: 'L3', icon: '🗑️' },
   // —— 浏览器控制类 ——
   click: { category: 'browser', riskLevel: 'L2', icon: '🖱️' },
   input_text: { category: 'browser', riskLevel: 'L2', icon: '⌨️' },
@@ -66,7 +72,7 @@ const FALLBACK_META: DefaultMeta = { category: 'browser', riskLevel: 'L1', icon:
  * 返回顺序稳定（内置 → 记忆维护 → 浏览器动作），供管理台生成条目与统计。
  */
 export function listCatalog(): CatalogEntry[] {
-  const all = [...builtinTools, ...memoryTools, ...browserTools]
+  const all = [...builtinTools, ...memoryTools, ...modelConfigTools, ...browserTools]
   return all.map((t) => {
     const meta = DEFAULT_META[t.name] ?? FALLBACK_META
     return {

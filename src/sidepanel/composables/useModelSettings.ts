@@ -8,8 +8,11 @@
 import { ref, computed } from 'vue'
 import type { ModelConfig, ModelProvider, Message } from '../../core/types'
 import { chat } from '../../core/llm'
-import { listModels, type RemoteModel } from '../../core/llm/models'
+import { listModels, normalizeApiUrl, type RemoteModel } from '../../core/llm/models'
 import { useModels } from './useModels'
+
+// normalizeApiUrl 已上移至 core/llm/models（供聊天配置工具共用）；此处 re-export 保持既有引用不变
+export { normalizeApiUrl }
 
 /** 各 provider 的 temperature 上限（Claude 为 0~1，其余 0~2） */
 const TEMP_MAX: Record<ModelProvider, number> = {
@@ -85,28 +88,6 @@ function updateDraft(patch: Partial<ModelConfig>): void {
 
 /** 逐字段校验错误（字段名 → 错误文案），空对象表示通过 */
 const errors = ref<Record<string, string>>({})
-
-/**
- * 规范化 API 地址：用户只填裸域名（无路径）时按 provider 自动补版本段
- * （gemini→/v1beta，其余→/v1）；已带任意路径则原样保留，尊重用户显式输入。
- * 无法解析为合法 URL 时仅去尾部斜杠兜底，不强行改写。
- * @param url 用户输入的地址
- * @param provider 该模型的 provider（决定补哪个版本段）
- */
-export function normalizeApiUrl(url: string, provider: ModelConfig['provider']): string {
-  const trimmed = url.trim().replace(/\/+$/, '')
-  if (!trimmed) return trimmed
-  let u: URL
-  try {
-    u = new URL(trimmed)
-  } catch {
-    return trimmed
-  }
-  // 已有路径段（/v1、/v1beta、自建网关前缀等）视为用户已指定，不再补
-  if (u.pathname && u.pathname !== '/') return trimmed
-  const seg = provider === 'gemini' ? '/v1beta' : '/v1'
-  return `${u.origin}${seg}`
-}
 
 /**
  * 校验草稿，产出逐字段错误；返回是否通过

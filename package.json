@@ -1,6 +1,6 @@
 {
   "name": "browser-agent-extension",
-  "version": "0.0.3",
+  "version": "0.0.6",
   "description": "跨网页悬浮智能体 Chrome 扩展（MV3）",
   "type": "module",
   "license": "MIT",

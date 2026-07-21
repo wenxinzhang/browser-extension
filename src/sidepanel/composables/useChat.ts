@@ -18,6 +18,7 @@ import { getPreferences } from '../../core/store/settings'
 import { registerTools, toToolDefs } from '../../core/tools/registry'
 import { builtinTools } from '../../core/tools/builtin'
 import { memoryTools } from '../../core/tools/memoryTools'
+import { modelConfigTools } from '../../core/tools/modelConfigTools'
 import { initToolGate, filterToolDefs } from '../../core/tools/toolGate'
 import { requestActivePagePermission } from '../../core/browser/state'
 import { filterToolsByRoute } from '../../core/router/laneTools'
@@ -58,7 +59,7 @@ function resolveToolConfirm(ok: boolean): void {
 }
 
 // 内置工具在模块加载时注册一次（技能/ MCP 工具在各自阶段注册）
-registerTools([...builtinTools, ...memoryTools])
+registerTools([...builtinTools, ...memoryTools, ...modelConfigTools])
 // 初始化工具启停闸门：读取 ag_tools 并订阅变更，使停用即时生效
 void initToolGate()
 
