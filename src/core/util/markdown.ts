@@ -24,6 +24,19 @@ const md = new MarkdownIt({
   }
 })
 
+// 链接强制新标签打开：侧边栏是受限上下文，无 target 的 <a> 点击会尝试在
+// 侧栏自身 iframe 内导航并被拦截（表现为"点了没反应"），必须 _blank 才能开新标签。
+// rel=noopener noreferrer 防止新页通过 window.opener 反向操纵来源页。
+const defaultLinkOpen =
+  md.renderer.rules.link_open ||
+  ((tokens, idx, options, _env, self) => self.renderToken(tokens, idx, options))
+md.renderer.rules.link_open = (tokens, idx, options, env, self) => {
+  const token = tokens[idx]
+  token.attrSet('target', '_blank')
+  token.attrSet('rel', 'noopener noreferrer')
+  return defaultLinkOpen(tokens, idx, options, env, self)
+}
+
 /**
  * 把 Markdown 文本渲染为安全 HTML 字符串
  * @param text Markdown 源文本
