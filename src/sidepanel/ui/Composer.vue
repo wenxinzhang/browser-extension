@@ -55,6 +55,7 @@
   import CommandMenu from './CommandMenu.vue'
   import { FileIcon, MicIcon, ImageIcon, SendIcon, StopIcon } from './icons'
   import { useCommands } from '../composables/useCommands'
+  import { useInputHistory } from '../composables/useInputHistory'
   import type { CommandItem } from '../commands/registry'
 
   const props = defineProps<{ generating: boolean; placeholder?: string }>()
@@ -64,19 +65,22 @@
   const textareaRef = ref<HTMLTextAreaElement | null>(null)
 
   const { menuOpen, updateMenu, closeMenu, moveUp, moveDown, activeCommand } = useCommands()
+  const { add: pushHistory, prev: histPrev, next: histNext, resetNav: histReset } = useInputHistory()
 
   /** 发送当前文本（命令与否交由父级 runInput 判定） */
   function onSend(): void {
     const value = text.value.trim()
     if (!value || props.generating) return
     emit('send', value)
+    pushHistory(value)
     text.value = ''
     closeMenu()
     nextTick(autoGrow)
   }
 
-  /** 输入变化：自适应高度 + 更新命令菜单 */
+  /** 输入变化：退出历史浏览态 + 自适应高度 + 更新命令菜单 */
   function onInput(): void {
+    histReset()
     autoGrow()
     updateMenu(text.value)
   }
@@ -135,10 +139,51 @@
       }
     }
 
+    // 菜单关闭时：光标在首/末行且无选区，上下键翻阅历史输入（shell 风格）
+    if ((e.key === 'ArrowUp' || e.key === 'ArrowDown') && !e.isComposing) {
+      const el = textareaRef.value
+      if (el && el.selectionStart === el.selectionEnd) {
+        const pos = el.selectionStart
+        const val = el.value
+        // 返回 null（已到最早 / 处于草稿态）时不 preventDefault，放行光标默认移动
+        // pos===0 需显式判首行：lastIndexOf 的负 fromIndex 会被钳成 0，漏判以换行开头的情形
+        if (e.key === 'ArrowUp' && (pos === 0 || val.lastIndexOf('\n', pos - 1) === -1)) {
+          const h = histPrev(val)
+          if (h !== null) {
+            e.preventDefault()
+            applyHistory(h)
+          }
+          return
+        }
+        if (e.key === 'ArrowDown' && val.indexOf('\n', pos) === -1) {
+          const h = histNext()
+          if (h !== null) {
+            e.preventDefault()
+            applyHistory(h)
+          }
+          return
+        }
+      }
+    }
+
     if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) {
       e.preventDefault()
       onSend()
     }
+  }
+
+  /** 把历史条目填入文本域：程序化赋值不触发 @input，故手动收尾并把光标移到末尾 */
+  function applyHistory(value: string): void {
+    text.value = value
+    closeMenu()
+    nextTick(() => {
+      autoGrow()
+      const el = textareaRef.value
+      if (el) {
+        el.focus()
+        el.selectionStart = el.selectionEnd = value.length
+      }
+    })
   }
 
   /** 文本域高度自适应内容（上限见 CSS max-height） */
