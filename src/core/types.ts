@@ -751,6 +751,91 @@ export interface SkillConfig extends Skill {
   updatedAt?: string
   /** 任务剧本正文（存在即表示这是沉淀自成功任务的 workflow 类剧本技能） */
   playbook?: PlaybookBody
+  /**
+   * 来源（由 compileSkill 从文件包 source 透出，供管理台来源页签筛选）。
+   * 运行时消费方不依赖此字段；缺省视为 'installed'。
+   */
+  source?: SkillSource
+  /** 远程版本（source==='hub' 时记录，供"待更新"比对；由文件包透出） */
+  remoteVersion?: string
+}
+
+// ============ Skill 文件包模型（磁盘事实源 + IndexedDB 运行时镜像） ============
+
+/**
+ * 技能来源
+ * - installed：用户在本地创建/安装的技能
+ * - builtin：内置只读技能
+ * - imported：ZIP 导入
+ * - hub：从远程 HUB（GitHub 仓库等）拉取
+ */
+export type SkillSource = 'installed' | 'builtin' | 'imported' | 'hub'
+
+/**
+ * 技能包内单个文件
+ *
+ * 文本文件存 content；二进制文件（binary=true）content 为 base64，或仅存磁盘、镜像记引用（见存储策略）。
+ * path 为包内相对路径（如 'SKILL.md'、'references/api.md'、'scripts/run.py'）。
+ */
+export interface SkillFile {
+  /** 包内相对路径（POSIX 风格，'/' 分隔），如 'references/api.md' */
+  path: string
+  /** 文件内容（文本原文；二进制为 base64） */
+  content: string
+  /** 字节大小 */
+  size: number
+  /** 是否二进制（true 时 content 为 base64） */
+  binary?: boolean
+}
+
+/**
+ * 技能文件包（管理台与磁盘/镜像的存储单元，SKILL.md 为唯一事实源）
+ *
+ * 运行时不直接消费本结构：经 compileSkill(pkg) → SkillConfig 供侧边栏命令、聊天、剧本注入使用（零回归）。
+ * code = 磁盘上的目录名，全局唯一。
+ */
+export interface SkillPackage {
+  /** 技能标识（= 目录名，唯一，英文/短横线） */
+  code: string
+  /**
+   * 稳定的运行时 id（迁移自旧 SkillConfig.id，或内置技能 id）。
+   * 编译为运行时 SkillConfig 时用它保证命令注册键不漂移；缺省回退 code。
+   */
+  id?: string
+  /** 包内文件列表（至少含 SKILL.md） */
+  files: SkillFile[]
+  /** 来源 */
+  source: SkillSource
+  /** 最后更新时间（ISO 字符串；用于并发冲突比对与磁盘/镜像同步） */
+  updatedAt: string
+  /** 远程版本（source==='hub' 时记录，供"待更新"比对） */
+  remoteVersion?: string
+  /** HUB 来源标识（如 GitHub 仓库地址 + 子目录），便于更新与溯源 */
+  hubRef?: string
+}
+
+/**
+ * 从 SKILL.md 解析出的 front-matter 元数据（compileSkill 的中间产物）
+ *
+ * 仅约定字段被识别；未知字段透传保留在 extra 中，序列化时写回，避免用户自定义元数据丢失。
+ */
+export interface SkillFrontMatter {
+  name?: string
+  code?: string
+  icon?: string
+  description?: string
+  category?: SkillCategory
+  riskLevel?: SkillRiskLevel
+  version?: string
+  context?: SkillContext
+  enabled?: boolean
+  /** 适用智能体 ID（front-matter 里写 applicableAgents） */
+  applicableAgents?: string[]
+  /** 触发关键词（front-matter 里写 triggerKeywords） */
+  triggerKeywords?: string[]
+  command?: string
+  /** 未识别的自定义字段，序列化时原样写回 */
+  extra?: Record<string, string>
 }
 
 /** 待确认剧本状态：待确认 / 已启用 / 已忽略 */

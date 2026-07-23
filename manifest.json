@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "智能体助手",
-  "version": "0.0.6",
+  "version": "0.0.7",
   "description": "浏览器侧边栏智能体：对话、网页理解，并可自主规划执行跨页浏览器任务。",
   "minimum_chrome_version": "116",
   "permissions": ["sidePanel", "scripting", "tabs", "storage", "alarms", "downloads"],

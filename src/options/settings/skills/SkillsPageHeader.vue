@@ -1,34 +1,36 @@
 <!--
   Skills 管理页标题区
-  左：标题 + 副标题；右：查看使用指南。
+  左：标题 + 副标题；右：HUB 导入 / ZIP 导入。两个导入动作上抛给页面处理。
 -->
 <template>
   <header class="skills-header">
     <div class="head-text">
       <h1 class="head-title">Skills 管理</h1>
-      <p class="head-sub">管理智能体可调用的技能：分类、触发规则、权限与运行监控。</p>
+      <p class="head-sub">管理智能体可调用的技能，支持安装、启停、编辑与导入。</p>
     </div>
-    <button class="guide-btn" type="button" @click="openGuide">
-      <BookIcon :size="16" />
-      查看使用指南
-    </button>
+    <div class="head-actions">
+      <button class="hub-btn" type="button" @click="emit('hub')">
+        <LinkIcon :size="16" />
+        HUB 导入
+      </button>
+      <button class="zip-btn" type="button" @click="emit('zip')">
+        <UploadIcon :size="16" />
+        ZIP 导入
+      </button>
+    </div>
   </header>
 </template>
 
 <script setup lang="ts">
-  import { BookIcon } from '../../../sidepanel/ui/icons'
+  import { LinkIcon, UploadIcon } from '../../../sidepanel/ui/icons'
 
-  /** 打开使用指南（暂指向占位帮助分区） */
-  function openGuide(): void {
-    const url = new URL(window.location.href)
-    url.searchParams.set('tab', 'help')
-    window.open(url.toString(), '_blank', 'noopener')
-  }
+  const emit = defineEmits<{ hub: []; zip: [] }>()
 </script>
 
 <style scoped>
   .skills-header {
     display: flex;
+    flex-wrap: wrap;
     gap: 16px;
     align-items: flex-start;
     justify-content: space-between;
@@ -47,22 +49,47 @@
     color: var(--set-text-secondary);
   }
 
-  .guide-btn {
+  .hub-btn,
+  .zip-btn {
     display: inline-flex;
     flex-shrink: 0;
     gap: 6px;
     align-items: center;
-    height: 34px;
-    padding: 0 14px;
+    height: 36px;
+    padding: 0 16px;
     font-size: 13px;
-    color: var(--set-primary);
     cursor: pointer;
-    background: var(--set-card-bg);
-    border: 1px solid var(--set-border-strong);
     border-radius: 8px;
   }
 
-  .guide-btn:hover {
-    background: var(--set-primary-light);
+  /* HUB 导入：次要按钮（描边） */
+  .hub-btn {
+    color: var(--set-text-primary);
+    background: var(--set-card-bg);
+    border: 1px solid var(--set-border-strong);
+  }
+
+  .hub-btn:hover {
+    background: var(--set-hover-bg);
+  }
+
+  /* ZIP 导入：主按钮（实心） */
+  .zip-btn {
+    color: #fff;
+    background: var(--set-primary);
+    border: none;
+  }
+
+  .zip-btn:hover {
+    background: var(--set-primary-hover);
+  }
+
+  .head-actions {
+    display: flex;
+    flex-shrink: 0;
+    flex-wrap: wrap;
+    gap: 10px;
+    align-items: center;
+    justify-content: flex-end;
   }
 </style>

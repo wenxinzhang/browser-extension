@@ -8,11 +8,12 @@
       <thead>
         <tr>
           <th class="col-name" scope="col">技能</th>
-          <th class="col-type" scope="col">类型</th>
-          <th class="col-caps" scope="col">绑定能力</th>
+          <th class="col-cat" scope="col">分类</th>
+          <th class="col-source" scope="col">来源</th>
           <th class="col-version" scope="col">版本</th>
-          <th class="col-run" scope="col">最近运行</th>
-          <th class="col-ops" scope="col">启用</th>
+          <th class="col-status" scope="col">状态</th>
+          <th class="col-updated" scope="col">最近更新</th>
+          <th class="col-ops" scope="col">操作</th>
         </tr>
       </thead>
       <tbody>
@@ -22,9 +23,11 @@
           :skill="s"
           :selected="s.id === selectedId"
           :drop-up="paged.length > 2 && idx >= paged.length - 2"
-          @select="select"
+          @select="emit('view', $event)"
           @toggle="onToggle"
           @edit="emit('edit', $event)"
+          @test="emit('test', $event)"
+          @versions="emit('versions', $event)"
           @delete="emit('delete', $event)"
         />
       </tbody>
@@ -44,9 +47,15 @@
   import { useSkillsAdmin } from './useSkillsAdmin'
   import SkillTableRow from './SkillTableRow.vue'
 
-  const emit = defineEmits<{ edit: [id: string]; delete: [id: string] }>()
+  const emit = defineEmits<{
+    view: [id: string]
+    edit: [id: string]
+    test: [id: string]
+    versions: [id: string]
+    delete: [id: string]
+  }>()
 
-  const { paged, selectedId, loading, loaded, select, setEnabled } = useSkillsAdmin()
+  const { paged, selectedId, loading, loaded, setEnabled } = useSkillsAdmin()
 
   /** 行内启停开关 */
   async function onToggle(id: string, enabled: boolean): Promise<void> {
@@ -82,24 +91,28 @@
     width: auto;
   }
 
-  .col-type {
-    width: 13%;
+  .col-cat {
+    width: 12%;
   }
 
-  .col-caps {
-    width: 23%;
+  .col-source {
+    width: 84px;
   }
 
   .col-version {
-    width: 10%;
+    width: 9%;
   }
 
-  .col-run {
-    width: 14%;
+  .col-status {
+    width: 116px;
+  }
+
+  .col-updated {
+    width: 15%;
   }
 
   .col-ops {
-    width: 96px;
+    width: 150px;
   }
 
   .skill-table thead th {
@@ -117,31 +130,23 @@
     text-align: right;
   }
 
-  /* 中间列表列被侧边栏挤窄时：按优先级从低到高逐步隐藏次要列，
-     始终保留「技能 / 启用」，把宽度让给技能名称列。
-     表头与行（SkillTableRow）使用同名 class，容器查询在两处一致生效。
-     隐藏风险/状态两列后仍保持原断点：容器宽度不随列数变化，
-     挤压时（约 370–380px）依次隐藏 最近运行/版本/类型/绑定能力。 */
-  @container skill-table (max-width: 620px) {
-    .col-run {
+  /* 表格列被挤窄时：按优先级从低到高逐步隐藏次要列，
+     始终保留「技能 / 状态 / 操作」，把宽度让给技能列。
+     表头与行（SkillTableRow）使用同名 class，容器查询在两处一致生效。 */
+  @container skill-table (max-width: 720px) {
+    .col-updated {
       display: none;
     }
   }
 
-  @container skill-table (max-width: 520px) {
+  @container skill-table (max-width: 600px) {
     .col-version {
       display: none;
     }
   }
 
-  @container skill-table (max-width: 450px) {
-    .col-type {
-      display: none;
-    }
-  }
-
-  @container skill-table (max-width: 390px) {
-    .col-caps {
+  @container skill-table (max-width: 500px) {
+    .col-cat {
       display: none;
     }
   }

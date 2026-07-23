@@ -22,7 +22,8 @@ import type {
   SecurityPolicyRule,
   SecurityPolicyVersion,
   KbDocument,
-  KbChunk
+  KbChunk,
+  SkillPackage
 } from '../types'
 
 /**
@@ -124,10 +125,15 @@ interface AgentDB extends DBSchema {
     value: KbChunk
     indexes: { 'by-doc': string }
   }
+  skillPackages: {
+    key: string
+    value: SkillPackage
+    indexes: { 'by-source': string; 'by-updated': string }
+  }
 }
 
 const DB_NAME = 'ag-agent-db'
-const DB_VERSION = 9
+const DB_VERSION = 10
 
 let dbPromise: Promise<IDBPDatabase<AgentDB>> | null = null
 
@@ -215,6 +221,12 @@ function getDB(): Promise<IDBPDatabase<AgentDB>> {
           const pendingPlaybooks = db.createObjectStore('pendingPlaybooks', { keyPath: 'id' })
           pendingPlaybooks.createIndex('by-status', 'status')
           pendingPlaybooks.createIndex('by-created', 'createdAt')
+        }
+        if (oldVersion < 10) {
+          // Skill 文件包镜像：磁盘为事实源，此为运行时随时可读的工作副本（key=code）
+          const skillPackages = db.createObjectStore('skillPackages', { keyPath: 'code' })
+          skillPackages.createIndex('by-source', 'source')
+          skillPackages.createIndex('by-updated', 'updatedAt')
         }
       }
     })
@@ -698,4 +710,38 @@ export async function listSecurityPolicyVersions(policyId: string): Promise<Secu
   const db = await getDB()
   const all = await db.getAllFromIndex('securityPolicyVersions', 'by-policy', policyId)
   return all.sort((a, b) => b.createdAt - a.createdAt)
+}
+
+// ============ Skill 文件包镜像（运行时工作副本，磁盘为事实源） ============
+
+/** 获取全部技能文件包镜像 */
+export async function listSkillPackages(): Promise<SkillPackage[]> {
+  const db = await getDB()
+  return db.getAll('skillPackages')
+}
+
+/** 按 code 获取一个技能文件包镜像 */
+export async function getSkillPackage(code: string): Promise<SkillPackage | undefined> {
+  const db = await getDB()
+  return db.get('skillPackages', code)
+}
+
+/** 保存（新增或更新）一个技能文件包镜像 */
+export async function putSkillPackage(pkg: SkillPackage): Promise<void> {
+  const db = await getDB()
+  await db.put('skillPackages', toPlain(pkg))
+}
+
+/** 删除一个技能文件包镜像 */
+export async function deleteSkillPackage(code: string): Promise<void> {
+  const db = await getDB()
+  await db.delete('skillPackages', code)
+}
+
+/** 批量覆盖写入技能文件包镜像（迁移/磁盘全量同步用） */
+export async function bulkPutSkillPackages(pkgs: SkillPackage[]): Promise<void> {
+  const db = await getDB()
+  const tx = db.transaction('skillPackages', 'readwrite')
+  await Promise.all(pkgs.map((p) => tx.store.put(toPlain(p))))
+  await tx.done
 }

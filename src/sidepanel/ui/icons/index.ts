@@ -183,6 +183,16 @@ export const GridIcon = createIcon('GridIcon', () => [
   h('rect', { x: 3, y: 14, width: 7, height: 7, rx: 1 })
 ])
 
+/** 列表（条目视图，行式排布） */
+export const ListIcon = createIcon('ListIcon', () => [
+  h('line', { x1: 8, y1: 6, x2: 21, y2: 6 }),
+  h('line', { x1: 8, y1: 12, x2: 21, y2: 12 }),
+  h('line', { x1: 8, y1: 18, x2: 21, y2: 18 }),
+  h('line', { x1: 3, y1: 6, x2: 3.01, y2: 6 }),
+  h('line', { x1: 3, y1: 12, x2: 3.01, y2: 12 }),
+  h('line', { x1: 3, y1: 18, x2: 3.01, y2: 18 })
+])
+
 /** MCP Server（服务器） */
 export const ServerIcon = createIcon('ServerIcon', () => [
   h('rect', { x: 2, y: 3, width: 20, height: 8, rx: 2 }),

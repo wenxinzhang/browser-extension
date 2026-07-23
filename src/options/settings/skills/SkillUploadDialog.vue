@@ -1,21 +1,30 @@
 <!--
-  上传技能弹层
-  支持 .json / .md（SKILL.md）。解析后展示预览与告警；高危命令自动标记高风险且默认停用。
-  确认后经 useSkillsAdmin.create 落库（唯一性由服务层校验）。
+  ZIP / 文件导入技能弹层
+  支持 .zip（完整技能包，与导出互逆）/ .json / .md（SKILL.md）。
+  ZIP 经 parseSkillZip 重建文件包后走 importPackage 整包落库；json/md 经 parseUpload 走 create。
+  解析后展示预览与告警；高危命令自动标记高风险且默认停用；唯一性由服务层校验。
 -->
 <template>
-  <SkillModal title="上传 Skill" @close="emit('close')">
+  <SkillModal title="ZIP 导入" @close="emit('close')">
     <div class="upload">
       <label class="drop">
-        <input type="file" accept=".json,.md" class="file-input" @change="onPick" />
+        <input type="file" accept=".zip,.json,.md" class="file-input" @change="onPick" />
         <UploadIcon :size="24" />
         <span class="drop-main">选择文件或拖入</span>
-        <span class="drop-sub">支持 .json 或 SKILL.md（.md）</span>
+        <span class="drop-sub">支持 .zip 技能包，或 .json / SKILL.md（.md）</span>
       </label>
 
       <p v-if="parseError" class="error">{{ parseError }}</p>
 
-      <div v-if="parsed" class="preview">
+      <!-- ZIP 包预览 -->
+      <div v-if="zipPkg" class="preview">
+        <div class="pv-row"><span class="k">类型</span><span class="v">ZIP 技能包</span></div>
+        <div class="pv-row"><span class="k">标识</span><span class="v mono">{{ zipPkg.code }}</span></div>
+        <div class="pv-row"><span class="k">文件</span><span class="v">{{ zipPkg.files.length }} 个</span></div>
+      </div>
+
+      <!-- json/md 单文件预览 -->
+      <div v-else-if="parsed" class="preview">
         <div class="pv-row"><span class="k">名称</span><span class="v">{{ parsed.skill.name || '（缺省）' }}</span></div>
         <div class="pv-row"><span class="k">标识</span><span class="v mono">{{ parsed.skill.code || '（将自动生成）' }}</span></div>
         <div class="pv-row"><span class="k">风险</span><span class="v">{{ parsed.skill.riskLevel || 'L0' }}</span></div>
@@ -31,7 +40,12 @@
 
     <template #footer>
       <button class="btn-ghost" type="button" @click="emit('close')">取消</button>
-      <button class="btn-primary" type="button" :disabled="!parsed || importing" @click="doImport">
+      <button
+        class="btn-primary"
+        type="button"
+        :disabled="(!parsed && !zipPkg) || importing"
+        @click="doImport"
+      >
         {{ importing ? '导入中…' : '导入' }}
       </button>
     </template>
@@ -40,41 +54,63 @@
 
 <script setup lang="ts">
   import { ref, computed } from 'vue'
+  import type { SkillPackage } from '../../../core/types'
   import { parseUpload, maskSecrets, type ParsedUpload } from '../../../core/skills/skillService'
+  import { parseSkillZip } from '../../../core/skills/skillZipImport'
   import { useSkillsAdmin } from './useSkillsAdmin'
   import SkillModal from './SkillModal.vue'
   import { UploadIcon } from '../../../sidepanel/ui/icons'
 
   const emit = defineEmits<{ close: []; imported: [name: string] }>()
-  const { create, error } = useSkillsAdmin()
+  const { create, importPackage, error } = useSkillsAdmin()
 
+  /** json/md 单文件解析结果 */
   const parsed = ref<ParsedUpload | null>(null)
+  /** zip 整包解析结果 */
+  const zipPkg = ref<SkillPackage | null>(null)
   const parseError = ref<string | null>(null)
   const importing = ref(false)
 
   const maskedCommand = computed(() => maskSecrets(parsed.value?.skill.command ?? ''))
 
-  /** 选择文件并解析 */
+  /** 是否 .zip 文件（按扩展名） */
+  function isZip(name: string): boolean {
+    return /\.zip$/i.test(name)
+  }
+
+  /** 选择文件并解析（zip 走整包解压，json/md 走单文件解析） */
   async function onPick(e: Event): Promise<void> {
     parseError.value = null
     parsed.value = null
+    zipPkg.value = null
     const file = (e.target as HTMLInputElement).files?.[0]
     if (!file) return
     try {
-      const text = await file.text()
-      parsed.value = parseUpload(file.name, text)
+      if (isZip(file.name)) {
+        const bytes = new Uint8Array(await file.arrayBuffer())
+        zipPkg.value = parseSkillZip(bytes)
+      } else {
+        const text = await file.text()
+        parsed.value = parseUpload(file.name, text)
+      }
     } catch (err) {
       parseError.value = (err as Error)?.message ?? '解析失败'
     }
   }
 
-  /** 导入落库 */
+  /** 导入落库（zip 走 importPackage 整包，json/md 走 create） */
   async function doImport(): Promise<void> {
-    if (!parsed.value) return
+    if (!parsed.value && !zipPkg.value) return
     importing.value = true
     parseError.value = null
     try {
-      const created = await create(parsed.value.skill)
+      if (zipPkg.value) {
+        const saved = await importPackage(zipPkg.value)
+        if (saved) emit('imported', saved.name)
+        else parseError.value = error.value ?? '导入失败，请检查 ZIP 包内容'
+        return
+      }
+      const created = await create(parsed.value!.skill)
       if (created) {
         emit('imported', created.name)
       } else {

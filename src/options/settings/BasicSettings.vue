@@ -36,6 +36,9 @@
 
       <p v-if="prefError" class="error-bar" role="alert">{{ prefError }}</p>
     </div>
+
+    <!-- Skills 本地存储：技能文件包落盘目录配置（双通道镜像） -->
+    <SkillsStorageCard />
   </section>
 </template>
 
@@ -43,6 +46,7 @@
   import { onMounted } from 'vue'
   import type { Preferences } from '../../core/types'
   import { usePreferences } from '../../sidepanel/composables/usePreferences'
+  import SkillsStorageCard from './skills/SkillsStorageCard.vue'
 
   const { prefs, error: prefError, load: loadPrefs, update } = usePreferences()
 

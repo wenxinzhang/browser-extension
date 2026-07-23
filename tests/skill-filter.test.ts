@@ -8,8 +8,10 @@
 import { describe, it, expect } from 'vitest'
 import {
   filterSkills,
+  filterByTab,
   computeCategoryCounts,
   computeOverview,
+  computeTabCounts,
   computeTotalPages,
   paginate,
   clampPage,
@@ -149,5 +151,42 @@ describe('computeTotalPages / paginate / clampPage', () => {
     expect(clampPage(0, 5)).toBe(1)
     expect(clampPage(3, 5)).toBe(3)
     expect(clampPage(9, 5)).toBe(5)
+  })
+})
+
+describe('filterByTab / computeTabCounts', () => {
+  // 造两条内置 + 复用种子（种子均为非内置自定义技能）
+  const builtinA = { ...seeds[0], id: 'b-a', code: 'b-a', builtin: true }
+  const builtinB = { ...seeds[1], id: 'b-b', code: 'b-b', builtin: true }
+  const mixed = [builtinA, builtinB, ...seeds]
+
+  it('installed 页签只含非内置技能', () => {
+    const r = filterByTab(mixed, 'installed')
+    expect(r.every((s) => !s.builtin)).toBe(true)
+    expect(r.length).toBe(seeds.length)
+  })
+
+  it('builtin 页签只含内置技能', () => {
+    const r = filterByTab(mixed, 'builtin')
+    expect(r.every((s) => s.builtin)).toBe(true)
+    expect(r.length).toBe(2)
+  })
+
+  it('market / imports 页签本地无数据，恒为空', () => {
+    expect(filterByTab(mixed, 'market')).toEqual([])
+    expect(filterByTab(mixed, 'imports')).toEqual([])
+  })
+
+  it('computeTabCounts：installed=非内置数、builtin=内置数、market/imports=0', () => {
+    const c = computeTabCounts(mixed)
+    expect(c.installed).toBe(seeds.length)
+    expect(c.builtin).toBe(2)
+    expect(c.market).toBe(0)
+    expect(c.imports).toBe(0)
+  })
+
+  it('installed + builtin 之和等于总数（分区不重不漏）', () => {
+    const c = computeTabCounts(mixed)
+    expect(c.installed + c.builtin).toBe(mixed.length)
   })
 })

@@ -12,8 +12,10 @@ import { openDB, type IDBPDatabase } from 'idb'
 /** 独立库名与对象仓库 */
 const DB_NAME = 'ag-fs-handles'
 const STORE = 'handles'
-/** 固定键：当前只持久化 memory.md 的备份目录一个句柄 */
+/** 默认键：memory.md 备份目录句柄（保持既有调用方无参数时行为不变） */
 const KEY = 'memory-backup-dir'
+/** Skills 本地存储目录句柄键 */
+export const SKILLS_DIR_KEY = 'skills-dir'
 
 let dbPromise: Promise<IDBPDatabase> | null = null
 
@@ -29,23 +31,33 @@ function getDb(): Promise<IDBPDatabase> {
   return dbPromise
 }
 
-/** 保存目录句柄 */
-export async function saveDirHandle(handle: FileSystemDirectoryHandle): Promise<void> {
+/**
+ * 保存目录句柄
+ * @param handle 目录句柄
+ * @param key 句柄键（默认 memory 备份目录；Skills 传 SKILLS_DIR_KEY）
+ */
+export async function saveDirHandle(handle: FileSystemDirectoryHandle, key: string = KEY): Promise<void> {
   const db = await getDb()
-  await db.put(STORE, handle, KEY)
+  await db.put(STORE, handle, key)
 }
 
-/** 读取已保存的目录句柄（无则 null） */
-export async function loadDirHandle(): Promise<FileSystemDirectoryHandle | null> {
+/**
+ * 读取已保存的目录句柄（无则 null）
+ * @param key 句柄键（默认 memory 备份目录）
+ */
+export async function loadDirHandle(key: string = KEY): Promise<FileSystemDirectoryHandle | null> {
   const db = await getDb()
-  const h = (await db.get(STORE, KEY)) as FileSystemDirectoryHandle | undefined
+  const h = (await db.get(STORE, key)) as FileSystemDirectoryHandle | undefined
   return h ?? null
 }
 
-/** 清除已保存的目录句柄 */
-export async function clearDirHandle(): Promise<void> {
+/**
+ * 清除已保存的目录句柄
+ * @param key 句柄键（默认 memory 备份目录）
+ */
+export async function clearDirHandle(key: string = KEY): Promise<void> {
   const db = await getDb()
-  await db.delete(STORE, KEY)
+  await db.delete(STORE, key)
 }
 
 /** 权限模式 */

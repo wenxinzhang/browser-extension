@@ -1,7 +1,7 @@
 <!--
   技能表格单行
-  展示 名称/类型/绑定能力/版本/最近运行；操作列含启停开关与更多菜单。
-  行点击选中（触发详情）；操作列点击不冒泡到选中。
+  展示 技能(图标+名+标识+描述) / 分类 / 来源徽章 / 版本 / 状态(行内开关) / 最近更新 / 操作。
+  行点击选中（触发详情抽屉）；操作列与开关点击不冒泡到选中。
 -->
 <template>
   <tr class="skill-row" :class="{ selected }" @click="emit('select', skill.id)">
@@ -9,22 +9,22 @@
       <div class="name-cell">
         <span class="row-icon">{{ skill.icon }}</span>
         <span class="name-text">
-          <span class="name-main">{{ skill.name }}</span>
-          <span class="name-code">{{ skill.code }}</span>
+          <span class="name-line">
+            <span class="name-main">{{ skill.name }}</span>
+            <span class="name-code">{{ skill.code }}</span>
+          </span>
+          <span class="name-desc">{{ skill.description || '—' }}</span>
         </span>
-        <span v-if="skill.builtin" class="builtin-badge">内置</span>
       </div>
     </td>
-    <td class="col-type">{{ categoryLabel }}</td>
-    <td class="col-caps">
-      <span v-for="c in skill.capabilities" :key="c.id" class="cap-chip">{{ capLabel(c.type) }}</span>
-      <span v-if="!skill.capabilities.length" class="muted">—</span>
+    <td class="col-cat muted">{{ categoryLabel }}</td>
+    <td class="col-source">
+      <span class="source-badge" :style="{ color: src.color, background: src.bg }">{{ src.label }}</span>
     </td>
     <td class="col-version muted">{{ skill.version }}</td>
-    <td class="col-run muted">{{ lastRun }}</td>
-    <td class="col-ops" @click.stop>
-      <div class="ops">
-        <label class="switch" :title="skill.enabled ? '点击停用' : '点击启用'">
+    <td class="col-status" @click.stop>
+      <label class="switch-row" :title="skill.enabled ? '停用' : '启用'">
+        <span class="switch">
           <input
             type="checkbox"
             :checked="skill.enabled"
@@ -32,12 +32,30 @@
             @change="emit('toggle', skill.id, ($event.target as HTMLInputElement).checked)"
           />
           <span class="slider"></span>
-        </label>
-        <details v-if="!skill.builtin" ref="menuEl" name="skill-row-menu" class="more">
-          <summary class="more-btn" aria-label="更多操作"><MoreIcon :size="16" /></summary>
+        </span>
+        <span class="switch-label" :class="{ on: skill.enabled }">
+          {{ skill.enabled ? '已启用' : '已停用' }}
+        </span>
+      </label>
+    </td>
+    <td class="col-updated muted">{{ updatedAt }}</td>
+    <td class="col-ops" @click.stop>
+      <div class="ops">
+        <button class="op-link" type="button" @click="emit('select', skill.id)">查看</button>
+        <button class="op-link" type="button" :disabled="skill.builtin" @click="emit('edit', skill.id)">
+          编辑
+        </button>
+        <details ref="menuEl" name="skill-row-menu" class="more">
+          <summary class="op-link more-btn" aria-label="更多操作">
+            <MoreIcon :size="16" />
+          </summary>
           <div class="more-menu" :class="{ 'drop-up': dropUp }">
-            <button type="button" @click="pick('edit')">编辑</button>
-            <button type="button" class="danger" @click="pick('delete')">删除</button>
+            <button type="button" @click="pick('versions')">查看版本</button>
+            <button type="button" @click="pick('test')">运行测试</button>
+            <template v-if="!skill.builtin">
+              <button type="button" @click="pick('toggle')">{{ skill.enabled ? '停用' : '启用' }}</button>
+              <button type="button" class="danger" @click="pick('delete')">删除</button>
+            </template>
           </div>
         </details>
       </div>
@@ -47,17 +65,19 @@
 
 <script setup lang="ts">
   import { ref, computed } from 'vue'
-  import type { SkillConfig, SkillCapability } from '../../../core/types'
-  import { formatRelative } from '../../../core/util/time'
-  import { CATEGORY_LABEL, CAPABILITY_TYPE_LABEL } from './skillMeta'
-  import { MoreIcon } from '../../../sidepanel/ui/icons'
+  import type { SkillConfig } from '../../../core/types'
+  import { formatDateTime } from '../../../core/util/time'
+  import { CATEGORY_LABEL, sourceMeta } from './skillMeta'
   import { useDismissDetails } from '../composables/useDismissDetails'
+  import { MoreIcon } from '../../../sidepanel/ui/icons'
 
   const props = defineProps<{ skill: SkillConfig; selected: boolean; dropUp?: boolean }>()
   const emit = defineEmits<{
     select: [id: string]
     toggle: [id: string, enabled: boolean]
     edit: [id: string]
+    test: [id: string]
+    versions: [id: string]
     delete: [id: string]
   }>()
 
@@ -67,19 +87,19 @@
   useDismissDetails(menuEl)
 
   /** 选择更多菜单项后收起并上抛 */
-  function pick(action: 'edit' | 'delete'): void {
+  function pick(action: 'toggle' | 'test' | 'versions' | 'delete'): void {
     if (menuEl.value) menuEl.value.open = false
-    if (action === 'edit') emit('edit', props.skill.id)
+    if (action === 'toggle') emit('toggle', props.skill.id, !props.skill.enabled)
+    else if (action === 'test') emit('test', props.skill.id)
+    else if (action === 'versions') emit('versions', props.skill.id)
     else emit('delete', props.skill.id)
   }
 
   const categoryLabel = computed(() => CATEGORY_LABEL[props.skill.category])
-  const lastRun = computed(() => formatRelative(props.skill.lastRunAt))
-
-  /** 能力类型标签 */
-  function capLabel(t: SkillCapability['type']): string {
-    return CAPABILITY_TYPE_LABEL[t]
-  }
+  const src = computed(() => sourceMeta(props.skill.builtin, props.skill.source))
+  const updatedAt = computed(() =>
+    formatDateTime(props.skill.updatedAt ?? props.skill.lastRunAt ?? props.skill.createdAt)
+  )
 </script>
 
 <style scoped>
@@ -97,29 +117,38 @@
   }
 
   .skill-row td {
-    padding: 10px 12px;
+    padding: 14px 12px;
     font-size: 13px;
     color: var(--set-text-primary);
     vertical-align: middle;
   }
 
-  /* 名称单元格：flex 布局放在内层 div，td 本身保持 table-cell，
+  /* 名称单元格：flex 布局放在内层 div，td 保持 table-cell，
      table-layout:fixed 才能按列宽约束它、名称过长走省略号而非撑破列 */
   .name-cell {
     display: flex;
-    gap: 8px;
-    align-items: center;
+    gap: 12px;
+    align-items: flex-start;
     min-width: 0;
   }
 
   .row-icon {
     flex-shrink: 0;
-    font-size: 16px;
+    margin-top: 1px;
+    font-size: 18px;
   }
 
   .name-text {
     display: flex;
     flex-direction: column;
+    gap: 3px;
+    min-width: 0;
+  }
+
+  .name-line {
+    display: flex;
+    gap: 8px;
+    align-items: baseline;
     min-width: 0;
   }
 
@@ -131,46 +160,38 @@
   }
 
   .name-code {
-    overflow: hidden;
-    font-size: 11px;
-    color: var(--set-text-placeholder);
-    text-overflow: ellipsis;
-    white-space: nowrap;
-  }
-
-  .builtin-badge {
     flex-shrink: 0;
-    padding: 1px 6px;
-    font-size: 10px;
-    white-space: nowrap;
-    color: var(--set-text-secondary);
-    background: var(--set-page-bg);
-    border: 1px solid var(--set-border-strong);
-    border-radius: 999px;
+    font-size: 12px;
+    color: var(--set-text-placeholder);
   }
 
-  /* 类型/版本/最近运行：单行省略，绝不逐字竖排换行 */
-  .col-type,
+  .name-desc {
+    overflow: hidden;
+    font-size: 12px;
+    color: var(--set-text-secondary);
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  /* 分类/版本/最近更新：单行省略，绝不逐字竖排换行 */
+  .col-cat,
   .col-version,
-  .col-run {
+  .col-updated {
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
   }
 
-  /* 绑定能力：多标签在列内自动折行，但单个标签不被拦腰断字 */
-  .col-caps {
-    white-space: normal;
+  .col-source,
+  .col-status {
+    white-space: nowrap;
   }
 
-  .cap-chip {
+  .source-badge {
     display: inline-block;
-    padding: 1px 7px;
-    margin: 1px 4px 1px 0;
-    font-size: 11px;
-    white-space: nowrap;
-    color: var(--set-text-secondary);
-    background: var(--set-page-bg);
+    padding: 2px 10px;
+    font-size: 12px;
+    font-weight: 600;
     border-radius: 6px;
   }
 
@@ -178,41 +199,103 @@
     color: var(--set-text-secondary);
   }
 
+  /* —— 行内开关 —— */
+  .switch-row {
+    display: inline-flex;
+    gap: 8px;
+    align-items: center;
+    cursor: pointer;
+  }
+
+  .switch {
+    position: relative;
+    display: inline-block;
+    flex-shrink: 0;
+    width: 36px;
+    height: 20px;
+  }
+
+  .switch input {
+    position: absolute;
+    width: 0;
+    height: 0;
+    opacity: 0;
+  }
+
+  .slider {
+    position: absolute;
+    inset: 0;
+    background: var(--set-border-strong);
+    border-radius: 999px;
+    transition: background 0.15s;
+  }
+
+  .slider::before {
+    position: absolute;
+    top: 2px;
+    left: 2px;
+    width: 16px;
+    height: 16px;
+    content: '';
+    background: #fff;
+    border-radius: 50%;
+    box-shadow: 0 1px 2px rgb(0 0 0 / 20%);
+    transition: transform 0.15s;
+  }
+
+  .switch input:checked + .slider {
+    background: var(--set-primary);
+  }
+
+  .switch input:checked + .slider::before {
+    transform: translateX(16px);
+  }
+
+  .switch input:disabled + .slider {
+    opacity: 0.5;
+    cursor: not-allowed;
+  }
+
+  .switch-label {
+    font-size: 13px;
+    color: var(--set-text-secondary);
+  }
+
+  .switch-label.on {
+    color: var(--set-text-primary);
+  }
+
   .col-ops {
     text-align: right;
   }
 
-  /* 与 SkillTable 表头同步：中间列被挤窄时按优先级逐步隐藏次要列，
-     断点与表头一致，保证表头/行的列数始终对齐。 */
-  @container skill-table (max-width: 620px) {
-    .col-run {
-      display: none;
-    }
-  }
-
-  @container skill-table (max-width: 520px) {
-    .col-version {
-      display: none;
-    }
-  }
-
-  @container skill-table (max-width: 450px) {
-    .col-type {
-      display: none;
-    }
-  }
-
-  @container skill-table (max-width: 390px) {
-    .col-caps {
-      display: none;
-    }
-  }
-
   .ops {
     display: inline-flex;
-    gap: 8px;
+    gap: 12px;
     align-items: center;
     justify-content: flex-end;
+  }
+
+  /* 操作文字链接（查看 / 编辑） */
+  .op-link {
+    display: inline-flex;
+    align-items: center;
+    padding: 0;
+    font-size: 13px;
+    color: var(--set-primary);
+    cursor: pointer;
+    background: none;
+    border: none;
+  }
+
+  .op-link:hover {
+    text-decoration: underline;
+  }
+
+  .op-link:disabled {
+    color: var(--set-text-placeholder);
+    cursor: not-allowed;
+    text-decoration: none;
   }
 
   /* 更多菜单（<details> 零 JS 下拉） */
@@ -221,23 +304,17 @@
   }
 
   .more-btn {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    width: 26px;
-    height: 26px;
-    color: var(--set-text-secondary);
     list-style: none;
-    cursor: pointer;
-    border-radius: 6px;
+    color: var(--set-text-secondary);
+  }
+
+  .more-btn:hover {
+    color: var(--set-text-primary);
+    text-decoration: none;
   }
 
   .more-btn::-webkit-details-marker {
     display: none;
-  }
-
-  .more-btn:hover {
-    background: var(--set-hover-bg);
   }
 
   .more-menu {
@@ -246,7 +323,7 @@
     z-index: 20;
     display: flex;
     flex-direction: column;
-    min-width: 96px;
+    min-width: 112px;
     padding: 4px;
     margin-top: 4px;
     background: var(--set-card-bg);
@@ -283,51 +360,22 @@
     color: var(--set-danger);
   }
 
-  /* 开关 */
-  .switch {
-    position: relative;
-    display: inline-block;
-    width: 36px;
-    height: 20px;
+  /* 中间列被挤窄时按优先级逐步隐藏次要列，与 SkillTable 表头断点一致。 */
+  @container skill-table (max-width: 720px) {
+    .col-updated {
+      display: none;
+    }
   }
 
-  .switch input {
-    opacity: 0;
-    width: 0;
-    height: 0;
+  @container skill-table (max-width: 600px) {
+    .col-version {
+      display: none;
+    }
   }
 
-  .slider {
-    position: absolute;
-    inset: 0;
-    cursor: pointer;
-    background: #cbd3df;
-    border-radius: 999px;
-    transition: 0.2s;
-  }
-
-  .slider::before {
-    position: absolute;
-    top: 2px;
-    left: 2px;
-    width: 16px;
-    height: 16px;
-    content: '';
-    background: #fff;
-    border-radius: 50%;
-    transition: 0.2s;
-  }
-
-  .switch input:checked + .slider {
-    background: var(--set-primary);
-  }
-
-  .switch input:checked + .slider::before {
-    transform: translateX(16px);
-  }
-
-  .switch input:disabled + .slider {
-    cursor: not-allowed;
-    opacity: 0.5;
+  @container skill-table (max-width: 500px) {
+    .col-cat {
+      display: none;
+    }
   }
 </style>

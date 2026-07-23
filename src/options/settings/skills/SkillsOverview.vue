@@ -1,7 +1,7 @@
 <!--
-  Skills 统计卡片（5 张）
-  全部 / 已启用 / 高风险 / 近 7 日调用 / 失败率。数值全部由 useSkillsAdmin.overview 动态计算。
-  部分卡片点击可联动筛选（全部/已启用/高风险）。
+  Skills 统计卡片（3 张）
+  全部技能 / 已启用 / 待更新。数值全部由 useSkillsAdmin.overview 动态计算。
+  全部/已启用可点击联动筛选（重置回全部 / 只看已启用）。
 -->
 <template>
   <div class="overview">
@@ -15,11 +15,11 @@
       @click="c.onClick && c.onClick()"
     >
       <span class="stat-icon" :style="{ background: c.tint, color: c.color }">
-        <component :is="c.icon" :size="18" />
+        <component :is="c.icon" :size="20" />
       </span>
       <span class="stat-body">
-        <span class="stat-value">{{ c.value }}</span>
         <span class="stat-label">{{ c.label }}</span>
+        <span class="stat-value">{{ c.value }}</span>
       </span>
     </button>
   </div>
@@ -28,15 +28,9 @@
 <script setup lang="ts">
   import { computed, type Component } from 'vue'
   import { useSkillsAdmin } from './useSkillsAdmin'
-  import {
-    BoxIcon,
-    CheckCircleIcon,
-    AlertTriangleIcon,
-    BarChartIcon,
-    ActivityIcon
-  } from '../../../sidepanel/ui/icons'
+  import { BoxIcon, CheckCircleIcon, RefreshIcon } from '../../../sidepanel/ui/icons'
 
-  const { overview, statusFilter, riskFilter, category, onFilterChanged, setCategory } =
+  const { overview, statusFilter, category, sourceFilter, onFilterChanged, setCategory } =
     useSkillsAdmin()
 
   /** 一张卡片定义 */
@@ -51,35 +45,30 @@
     onClick?: () => void
   }
 
-  /** 清掉风险/状态筛选（点“全部”时） */
+  /** 清掉状态/来源筛选（点“全部技能”时） */
   function resetToAll(): void {
     setCategory('all')
     statusFilter.value = 'all'
-    riskFilter.value = 'all'
+    sourceFilter.value = 'all'
     onFilterChanged()
   }
 
-  /** 只看已启用 */
+  /** 只看已启用（再次点击取消） */
   function filterEnabled(): void {
     statusFilter.value = statusFilter.value === 'enabled' ? 'all' : 'enabled'
-    onFilterChanged()
-  }
-
-  /** 只看高风险（L3 及以上聚合） */
-  function filterHighRisk(): void {
-    riskFilter.value = riskFilter.value === 'high' ? 'all' : 'high'
     onFilterChanged()
   }
 
   const cards = computed<Card[]>(() => [
     {
       key: 'total',
-      label: '全部 Skills',
+      label: '全部技能',
       value: String(overview.value.total),
       icon: BoxIcon,
       color: '#246bfd',
       tint: '#eaf1ff',
-      active: category.value === 'all' && statusFilter.value === 'all' && riskFilter.value === 'all',
+      active:
+        category.value === 'all' && statusFilter.value === 'all' && sourceFilter.value === 'all',
       onClick: resetToAll
     },
     {
@@ -93,28 +82,10 @@
       onClick: filterEnabled
     },
     {
-      key: 'highRisk',
-      label: '高风险',
-      value: String(overview.value.highRisk),
-      icon: AlertTriangleIcon,
-      color: '#f56c6c',
-      tint: '#fdeeee',
-      active: riskFilter.value === 'high',
-      onClick: filterHighRisk
-    },
-    {
-      key: 'invocations',
-      label: '近 7 日调用',
-      value: String(overview.value.invocations7d),
-      icon: BarChartIcon,
-      color: '#8b5cf6',
-      tint: '#f2ecfe'
-    },
-    {
-      key: 'failureRate',
-      label: '失败率',
-      value: `${(overview.value.failureRate * 100).toFixed(1)}%`,
-      icon: ActivityIcon,
+      key: 'pending',
+      label: '待更新',
+      value: String(overview.value.pending),
+      icon: RefreshIcon,
       color: '#f59e0b',
       tint: '#fef4e6'
     }
@@ -124,16 +95,16 @@
 <style scoped>
   .overview {
     display: grid;
-    grid-template-columns: repeat(5, 1fr);
-    gap: 12px;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 16px;
   }
 
   .stat-card {
     display: flex;
-    gap: 12px;
+    gap: 14px;
     align-items: center;
     min-width: 0;
-    padding: 14px 16px;
+    padding: 20px 24px;
     text-align: left;
     background: var(--set-card-bg);
     border: 1px solid var(--set-border);
@@ -159,9 +130,9 @@
     flex-shrink: 0;
     align-items: center;
     justify-content: center;
-    width: 40px;
-    height: 40px;
-    border-radius: 10px;
+    width: 48px;
+    height: 48px;
+    border-radius: 12px;
   }
 
   .stat-body {
@@ -170,73 +141,47 @@
     min-width: 0;
   }
 
-  .stat-value {
-    font-size: 22px;
-    font-weight: 700;
-    line-height: 1.1;
-    color: var(--set-text-primary);
-  }
-
   .stat-label {
-    margin-top: 2px;
     overflow: hidden;
-    font-size: 12px;
+    font-size: 13px;
     color: var(--set-text-secondary);
     text-overflow: ellipsis;
     white-space: nowrap;
   }
 
-  /* 侧边栏挤压视口变窄时：保持 5 卡一行、布局不下移、不回流，
-     仅按比例收缩卡片内边距/图标/字号，让整行随容器等比缩小。 */
-  @container skills-page (max-width: 1040px) {
+  .stat-value {
+    margin-top: 4px;
+    font-size: 28px;
+    font-weight: 700;
+    line-height: 1.1;
+    color: var(--set-text-primary);
+  }
+
+  /* 容器变窄时：保持 3 卡一行，按比例收缩内边距/图标/字号。 */
+  @container skills-page (max-width: 860px) {
     .overview {
-      gap: 10px;
+      gap: 12px;
     }
 
     .stat-card {
-      gap: 10px;
-      padding: 12px;
+      gap: 12px;
+      padding: 16px;
     }
 
     .stat-icon {
-      width: 34px;
-      height: 34px;
+      width: 42px;
+      height: 42px;
     }
 
     .stat-value {
-      font-size: 19px;
+      font-size: 24px;
     }
   }
 
-  @container skills-page (max-width: 840px) {
+  /* 极窄兜底：3 卡再缩也放不下时降为单列堆叠。 */
+  @container skills-page (max-width: 560px) {
     .overview {
-      gap: 8px;
-    }
-
-    .stat-card {
-      gap: 8px;
-      padding: 10px;
-    }
-
-    .stat-icon {
-      width: 30px;
-      height: 30px;
-      border-radius: 8px;
-    }
-
-    .stat-value {
-      font-size: 17px;
-    }
-
-    .stat-label {
-      font-size: 11px;
-    }
-  }
-
-  /* 极窄兜底：容器窄到 5 卡再缩也放不下时才降列，避免文字彻底挤没 */
-  @container skills-page (max-width: 620px) {
-    .overview {
-      grid-template-columns: repeat(3, 1fr);
+      grid-template-columns: 1fr;
     }
   }
 </style>
